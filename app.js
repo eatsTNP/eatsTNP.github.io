@@ -1,20 +1,22 @@
 
 // =====================================================
-// APT PASS — V1.4.1
-// 데이터 연결 안정화 버전
+// APT PASS — V1.4
 // =====================================================
 
-// 0. CONFIG
+// =====================================================
+// 0) CONFIG
+// =====================================================
 
-const SHEET_API = "https://script.google.com/macros/s/AKfycbw_AfAAhUooWjVX0Jyne0B9M9_PdUHvg8UeKMNR05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/exec";
+const SHEET_API = "https://script.google.com/macros/s/AKfycbw_AfAAhUooWjVX0Jyne0B9M9_PdUHvg8UeKMNR05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/execURL";
 
 const ENABLE_CACHE_BUST = true;
 const SORT_LABELS = true;
-const LOAD_TIMEOUT = 30000;
+
+const LOAD_TIMEOUT = 15000;
 const NOTICE_DURATION = 500;
 
 // =====================================================
-// 1. DOM
+// 1) DOM
 // =====================================================
 
 const el = {
@@ -22,21 +24,28 @@ const el = {
   input: document.getElementById("input"),
   send: document.getElementById("send"),
   datePill: document.getElementById("datePill"),
-  connectionStatus: document.getElementById("connectionStatus"),
-  connectionText: document.getElementById("connectionText"),
+
+  connectionStatus:
+    document.getElementById("connectionStatus"),
+
+  connectionText:
+    document.getElementById("connectionText"),
 };
 
 // =====================================================
-// 2. STATE + DATA
+// 2) STATE + DATA
 // =====================================================
 
 const state = {
   selectedGu: null,
   selectedDong: null,
+
   isLoaded: false,
   isLoading: false,
   isComposing: false,
+
   connection: "loading",
+
   requestId: 0,
   flowId: 0,
 };
@@ -45,24 +54,31 @@ let ROWS = [];
 let APT_INDEX = new Map();
 let GROUPS = new Map();
 
+let loadPromise = null;
 let activeController = null;
 
 // =====================================================
-// 3. UTILS
+// 3) UTILS
 // =====================================================
 
 function formatKoreanDate(d = new Date()) {
-  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+  return (
+    `${d.getFullYear()}년 ` +
+    `${d.getMonth() + 1}월 ` +
+    `${d.getDate()}일`
+  );
+}
+
+function normalize(s) {
+  return (s ?? "")
+    .toString()
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "");
 }
 
 function clean(s) {
   return (s ?? "").toString().trim();
-}
-
-function normalize(s) {
-  return clean(s)
-    .toLowerCase()
-    .replace(/\s+/g, "");
 }
 
 function uniq(arr) {
@@ -88,7 +104,7 @@ function clearChat() {
 }
 
 // =====================================================
-// 4. CONNECTION UI
+// 4) CONNECTION UI
 // =====================================================
 
 function setConnectionStatus(status) {
@@ -107,7 +123,9 @@ function setConnectionStatus(status) {
 
 function setInputEnabled(enabled) {
   el.input.disabled = !enabled;
-  el.send.disabled = !enabled || !el.input.value.trim();
+
+  el.send.disabled =
+    !enabled || !el.input.value.trim();
 
   if (enabled) {
     el.input.placeholder =
@@ -184,7 +202,7 @@ function renderRetryButton() {
 }
 
 // =====================================================
-// 5. CHAT UI
+// 5) CHAT UI
 // =====================================================
 
 function createBubble(text, who = "sys") {
@@ -238,7 +256,6 @@ function createQuickButtons(labels, onClick) {
 
     btn.addEventListener("click", () => {
       if (!state.isLoaded) return;
-      if (state.isLoading) return;
       if (flowId !== state.flowId) return;
       if (btn.disabled) return;
 
@@ -272,114 +289,108 @@ function addMe(text) {
 }
 
 // =====================================================
-// 6. GOOGLE SHEETS DATA LOAD
+// 6) GOOGLE SHEETS DATA LOAD
 // =====================================================
 
-async function loadSheetDataOnce(requestId) {
+function loadSheetDataOnce() {
+  if (state.isLoaded) {
+    return Promise.resolve(true);
+  }
+
+  if (loadPromise) {
+    return loadPromise;
+  }
+
+  const requestId = state.requestId;
+
   const controller = new AbortController();
 
   activeController = controller;
 
-  let timedOut = false;
-
   const timeout = setTimeout(() => {
-    timedOut = true;
     controller.abort();
   }, LOAD_TIMEOUT);
 
-  try {
-    const separator = SHEET_API.includes("?") ? "&" : "?";
-
-    const url = ENABLE_CACHE_BUST
-      ? `${SHEET_API}${separator}t=${Date.now()}`
-      : SHEET_API;
-
-    console.info("[APT PASS] 데이터 요청 시작");
-
-    const response = await fetch(url, {
-      cache: "no-store",
-      signal: controller.signal,
-    });
-
-    console.info(
-      "[APT PASS] HTTP 상태:",
-      response.status
-    );
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    let json;
-
+  loadPromise = (async () => {
     try {
-      json = await response.json();
-    } catch {
-      throw new Error("INVALID_JSON_RESPONSE");
-    }
+      const url = new URL(SHEET_API);
 
-    // 기존 응답 구조 유지
+      if (ENABLE_CACHE_BUST) {
+        url.searchParams.set("t", Date.now());
+      }
 
-    const rows = Array.isArray(json)
-      ? json
-      : Array.isArray(json?.data)
-        ? json.data
-        : null;
+      const response = await fetch(url.toString(), {
+        cache: "no-store",
+        signal: controller.signal,
+      });
 
-    if (!rows) {
-      throw new Error("INVALID_DATA_FORMAT");
-    }
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
 
-    if (requestId !== state.requestId) {
-      return false;
-    }
+      const json = await response.json();
 
-    // 일부 행이 비어 있어도 전체 연결 실패 처리하지 않음
+      const rows = Array.isArray(json)
+        ? json
+        : Array.isArray(json?.data)
+          ? json.data
+          : null;
 
-    const safeRows = rows.filter(row =>
-      row !== null &&
-      typeof row === "object" &&
-      !Array.isArray(row)
-    );
+      if (!rows) {
+        throw new Error("INVALID_DATA_FORMAT");
+      }
 
-    const indexes = buildIndexes(safeRows);
+      if (rows.length === 0) {
+        throw new Error("EMPTY_DATA");
+      }
 
-    ROWS = safeRows;
-    APT_INDEX = indexes.aptIndex;
-    GROUPS = indexes.groups;
-
-    console.info(
-      "[APT PASS] 데이터 로드 완료:",
-      ROWS.length,
-      "개 행"
-    );
-
-    if (APT_INDEX.size === 0) {
-      console.warn(
-        "[APT PASS] 검색 가능한 아파트 데이터가 없습니다."
+      const validRows = rows.every(row =>
+        row &&
+        typeof row === "object" &&
+        !Array.isArray(row) &&
+        Object.prototype.hasOwnProperty.call(row, "apt")
       );
+
+      if (!validRows) {
+        throw new Error("INVALID_ROW_FORMAT");
+      }
+
+      if (requestId !== state.requestId) {
+        return false;
+      }
+
+      const indexes = buildIndexes(rows);
+
+      if (indexes.aptIndex.size === 0) {
+        throw new Error("EMPTY_SEARCH_INDEX");
+      }
+
+      // 데이터와 인덱스가 완성된 이후에만 반영
+
+      ROWS = rows;
+      APT_INDEX = indexes.aptIndex;
+      GROUPS = indexes.groups;
+
+      return true;
+
+    } finally {
+      clearTimeout(timeout);
+
+      if (activeController === controller) {
+        activeController = null;
+      }
+
+      if (requestId === state.requestId) {
+        loadPromise = null;
+      }
     }
+  })();
 
-    return true;
-
-  } catch (error) {
-    if (timedOut) {
-      throw new Error("LOAD_TIMEOUT_30_SECONDS");
-    }
-
-    throw error;
-
-  } finally {
-    clearTimeout(timeout);
-
-    if (activeController === controller) {
-      activeController = null;
-    }
-  }
+  return loadPromise;
 }
 
 // =====================================================
-// 7. SEARCH INDEX
+// 7) SEARCH INDEX
 // =====================================================
 
 function buildIndexes(rows) {
@@ -389,8 +400,6 @@ function buildIndexes(rows) {
   rows.forEach(row => {
     const apt = clean(row.apt);
     const aliases = clean(row.aliases);
-
-    if (!apt) return;
 
     const names = [
       apt,
@@ -420,7 +429,7 @@ function buildIndexes(rows) {
     const gu = clean(row.gu);
     const dong = clean(row.dong);
 
-    if (!gu || !dong) return;
+    if (!gu || !dong || !apt) return;
 
     if (!groups.has(gu)) {
       groups.set(gu, new Map());
@@ -448,7 +457,7 @@ function buildIndexes(rows) {
 }
 
 // =====================================================
-// 8. DATA LOAD UX
+// 8) DATA LOAD UX
 // =====================================================
 
 async function startDataLoad() {
@@ -469,6 +478,8 @@ async function startDataLoad() {
     activeController = null;
   }
 
+  loadPromise = null;
+
   ROWS = [];
   APT_INDEX = new Map();
   GROUPS = new Map();
@@ -483,7 +494,7 @@ async function startDataLoad() {
   renderLoadNotice("loading");
 
   try {
-    const loaded = await loadSheetDataOnce(requestId);
+    const loaded = await loadSheetDataOnce();
 
     if (requestId !== state.requestId) return;
 
@@ -511,14 +522,6 @@ async function startDataLoad() {
   } catch (error) {
     if (requestId !== state.requestId) return;
 
-    // 실제 실패 원인 확인용
-
-    console.error(
-      "[APT PASS] LOAD ERROR:",
-      error.name,
-      error.message
-    );
-
     state.isLoaded = false;
 
     ROWS = [];
@@ -545,7 +548,7 @@ async function startDataLoad() {
 }
 
 // =====================================================
-// 9. APARTMENT INFO OUTPUT
+// 9) APARTMENT INFO OUTPUT
 // =====================================================
 
 function showApartmentInfo(row, fuzzy = false) {
@@ -569,7 +572,7 @@ function showApartmentInfo(row, fuzzy = false) {
 }
 
 // =====================================================
-// 10. APARTMENT NAME / ALIAS SEARCH
+// 10) APARTMENT NAME / ALIAS SEARCH
 // =====================================================
 
 function findByName(input) {
@@ -578,6 +581,8 @@ function findByName(input) {
   if (!key) {
     return { type: "none" };
   }
+
+  // 정확히 일치하는 아파트명 또는 별칭
 
   const exact = APT_INDEX.get(key) || [];
 
@@ -594,6 +599,8 @@ function findByName(input) {
       candidates: exact,
     };
   }
+
+  // 기존 부분 일치 검색 방식 유지
 
   const candidates = new Set();
 
@@ -640,15 +647,18 @@ function renderCandidates(candidates) {
     "조회할 아파트를 선택해 주세요.",
 
     createQuickButtons(labels, (label, index) => {
+      const row = candidates[index];
+
       addMe(label);
 
-      showApartmentInfo(candidates[index]);
+      showApartmentInfo(row);
     })
   );
 }
 
 // =====================================================
-// 11. UNIT SEARCH
+// 11) UNIT SEARCH
+// 기존 aliases 호수 범위 검색 유지
 // =====================================================
 
 function findAptByUnit(unitInput) {
@@ -662,7 +672,7 @@ function findAptByUnit(unitInput) {
   }
 
   for (const row of ROWS) {
-    if (!row.aliases || !row.apt) continue;
+    if (!row.aliases) continue;
 
     const ranges = String(row.aliases)
       .split(",")
@@ -689,7 +699,7 @@ function findAptByUnit(unitInput) {
 }
 
 // =====================================================
-// 12. INPUT SEARCH
+// 12) INPUT SEARCH
 // =====================================================
 
 function handleSend() {
@@ -711,7 +721,7 @@ function handleSend() {
   el.input.value = "";
   el.send.disabled = true;
 
-  // 705 또는 705호 입력 시 호수 검색
+  // 숫자 또는 숫자+호 입력만 호수 검색
 
   if (/^\d+\s*호?$/.test(msg)) {
     const apt = findAptByUnit(msg);
@@ -727,7 +737,7 @@ function handleSend() {
     return;
   }
 
-  // 아파트명 및 별칭 검색
+  // 나머지 입력은 아파트명 / 별칭 검색
 
   const result = findByName(msg);
 
@@ -755,7 +765,8 @@ function handleSend() {
 }
 
 // =====================================================
-// 13. GUIDED SEARCH
+// 13) GUIDED SEARCH
+// 구 → 동 → 아파트 → info
 // =====================================================
 
 function startGuided() {
@@ -838,13 +849,14 @@ function pickApt(apt) {
     clean(r.apt) === apt
   );
 
-  // 아파트 선택 즉시 info 출력
+  // 최종 아파트 선택 즉시 info 출력
+  // 호수 검색 함수 호출 금지
 
   showApartmentInfo(row);
 }
 
 // =====================================================
-// 14. HOME / NEXT SEARCH
+// 14) HOME / NEXT SEARCH
 // =====================================================
 
 function renderHome() {
@@ -879,7 +891,7 @@ function renderSearchAgain() {
 }
 
 // =====================================================
-// 15. EVENTS
+// 15) EVENTS
 // =====================================================
 
 function bindEvents() {
@@ -918,19 +930,13 @@ function bindEvents() {
 }
 
 // =====================================================
-// 16. BOOT
+// 16) BOOT
 // =====================================================
 
-function boot() {
+window.addEventListener("DOMContentLoaded", () => {
   el.datePill.textContent = formatKoreanDate();
 
   bindEvents();
 
   startDataLoad();
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", boot);
-} else {
-  boot();
-}
+});
