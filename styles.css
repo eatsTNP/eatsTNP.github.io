@@ -1,6 +1,6 @@
 
 /* =========================================
-   APT PASS — UI V1.4
+   APT PASS — V1.5
 ========================================= */
 
 :root {
@@ -10,8 +10,11 @@
   --text: #f2f2f2;
   --muted: #999999;
 
-  --system: #242424;
-  --user: #34445c;
+  --system: #333333;
+  --system-border: #484848;
+
+  --user: #344b6b;
+  --user-border: #465d7c;
 
   --button: #34445c;
   --button-border: #495c76;
@@ -108,50 +111,49 @@ input:focus-visible {
   flex-shrink: 0;
 
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
 
-  gap: 10px;
+  gap: 6px;
 
-  padding: 24px 20px;
+  padding: 12px 20px;
 
   border-bottom: 1px solid #292929;
 }
 
-.brand-title {
-  font-size: 27px;
-  font-weight: 750;
-  letter-spacing: -1.3px;
-  line-height: 1.2;
+.header-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  gap: 10px;
 }
 
 .brand-sub {
-  margin-top: 8px;
-
   color: var(--muted);
 
   font-size: 12px;
+  font-weight: 400;
   letter-spacing: 1px;
-}
 
-.header-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-
-  text-align: right;
-  gap: 10px;
+  white-space: nowrap;
 }
 
 .brand-description {
   color: #888888;
 
   font-size: 10px;
+
   white-space: nowrap;
 }
 
+.header-status {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
 /* =========================================
-   우측 상단 연결 상태
+   연결 상태
 ========================================= */
 
 .connection-status {
@@ -162,6 +164,7 @@ input:focus-visible {
 
   font-size: 11px;
   font-weight: 650;
+
   white-space: nowrap;
 }
 
@@ -248,7 +251,7 @@ input:focus-visible {
 }
 
 /* =========================================
-   로딩 / 성공 / 실패 문구
+   로딩 / 성공 / 실패 표시
 ========================================= */
 
 .load-notice {
@@ -287,6 +290,7 @@ input:focus-visible {
 
   border: 2px solid #303744;
   border-top-color: #8ca7ce;
+
   border-radius: 50%;
 
   animation: spin 0.8s linear infinite;
@@ -322,7 +326,10 @@ input:focus-visible {
 
 .bubble--sys {
   align-self: flex-start;
+
   background: var(--system);
+
+  border: 1px solid var(--system-border);
 }
 
 .bubble--me {
@@ -334,13 +341,15 @@ input:focus-visible {
 
   background: var(--user);
 
+  border: 1px solid var(--user-border);
+
   border-bottom-right-radius: 6px;
 }
 
 .system-label {
   margin-bottom: 13px;
 
-  color: #aaaaaa;
+  color: #bbbbbb;
 
   font-size: 12px;
   font-weight: 700;
@@ -353,18 +362,45 @@ input:focus-visible {
 
 /* =========================================
    선택 버튼
+   한 줄 최대 3개
 ========================================= */
 
 .quick {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, max-content));
+
+  justify-content: start;
+  justify-items: start;
+  align-items: start;
 
   gap: 8px;
+
+  max-width: 100%;
+
   margin-top: 13px;
+
+  white-space: normal;
+}
+
+/* 버튼이 하나일 경우 */
+
+.quick:has(> .qbtn:only-child) {
+  grid-template-columns: minmax(0, max-content);
+}
+
+/* 버튼이 두 개일 경우 */
+
+.quick:has(> .qbtn:nth-child(2):last-child) {
+  grid-template-columns:
+    repeat(2, minmax(0, max-content));
 }
 
 .qbtn {
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
 
   padding: 12px 15px;
 
@@ -377,7 +413,13 @@ input:focus-visible {
 
   font-size: 14px;
   font-weight: 650;
-  text-align: left;
+  line-height: 1.4;
+
+  text-align: center;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 
   transition: background 0.12s ease;
 }
@@ -502,12 +544,9 @@ input:focus-visible {
 ========================================= */
 
 @media (max-width: 360px) {
-  .topbar {
-    padding: 20px 14px;
-  }
 
-  .brand-title {
-    font-size: 24px;
+  .topbar {
+    padding: 12px 14px;
   }
 
   .brand-description {
@@ -524,6 +563,15 @@ input:focus-visible {
     max-width: 96%;
   }
 
+  .quick {
+    gap: 6px;
+  }
+
+  .qbtn {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
   .composer {
     gap: 7px;
     padding-left: 10px;
@@ -536,6 +584,7 @@ input:focus-visible {
 ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
+
   .spinner,
   .status-dot {
     animation: none !important;
