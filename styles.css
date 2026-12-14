@@ -1,382 +1,16 @@
 
 /* =========================================
-   APT PASS — V1.5
-========================================= */
-
-:root {
-  color-scheme: dark;
-
-  --bg: #090909;
-  --text: #f2f2f2;
-  --muted: #999999;
-
-  --system: #333333;
-  --system-border: #484848;
-
-  --user: #344b6b;
-  --user-border: #465d7c;
-
-  --button: #34445c;
-  --button-border: #495c76;
-
-  --field: #191919;
-  --border: #303030;
-
-  --loading: #7299d6;
-  --success: #48bd83;
-  --error: #ed727a;
-
-  --max-width: 650px;
-
-  --font:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Noto Sans KR",
-    "Apple SD Gothic Neo",
-    "Malgun Gothic",
-    sans-serif;
-}
-
-/* =========================================
-   기본 설정
-========================================= */
-
-* {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-}
-
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  -webkit-tap-highlight-color: transparent;
-}
-
-button,
-input {
-  font-family: inherit;
-}
-
-button {
-  cursor: pointer;
-  color: inherit;
-}
-
-button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-button:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--loading);
-  outline-offset: 2px;
-}
-
-/* =========================================
-   전체 레이아웃
-========================================= */
-
-.app {
-  width: 100%;
-  max-width: var(--max-width);
-
-  height: 100%;
-  height: 100dvh;
-
-  margin: 0 auto;
-
-  display: flex;
-  flex-direction: column;
-
-  padding-top: env(safe-area-inset-top, 0px);
-
-  overflow: hidden;
-}
-
-/* =========================================
-   상단 헤더
-========================================= */
-
-.topbar {
-  flex-shrink: 0;
-
-  display: flex;
-  flex-direction: column;
-
-  gap: 6px;
-
-  padding: 12px 20px;
-
-  border-bottom: 1px solid #292929;
-}
-
-.header-main {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  gap: 10px;
-}
-
-.brand-sub {
-  color: var(--muted);
-
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 1px;
-
-  white-space: nowrap;
-}
-
-.brand-description {
-  color: #888888;
-
-  font-size: 10px;
-
-  white-space: nowrap;
-}
-
-.header-status {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-/* =========================================
-   연결 상태
-========================================= */
-
-.connection-status {
-  display: flex;
-  align-items: center;
-
-  gap: 6px;
-
-  font-size: 11px;
-  font-weight: 650;
-
-  white-space: nowrap;
-}
-
-.status-dot {
-  width: 7px;
-  height: 7px;
-
-  flex-shrink: 0;
-
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.connection-status[data-state="loading"] {
-  color: var(--loading);
-}
-
-.connection-status[data-state="success"] {
-  color: var(--success);
-}
-
-.connection-status[data-state="error"] {
-  color: var(--error);
-}
-
-.connection-status[data-state="loading"]
-.status-dot {
-  animation: pulse 1s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.35;
-  }
-}
-
-/* =========================================
-   날짜 배지
-========================================= */
-
-.date-pill {
-  flex-shrink: 0;
-  align-self: center;
-
-  margin: 20px 0 16px;
-  padding: 7px 16px;
-
-  border: 1px solid #383838;
-  border-radius: 999px;
-
-  color: #aaaaaa;
-
-  font-size: 12px;
-  text-align: center;
-}
-
-/* =========================================
-   채팅 영역
-========================================= */
-
-.chat {
-  flex: 1;
-  min-height: 0;
-
-  display: flex;
-  flex-direction: column;
-
-  gap: 14px;
-
-  overflow-y: auto;
-  overflow-x: hidden;
-
-  padding: 8px 16px 24px;
-
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-
-  scrollbar-width: thin;
-  scrollbar-color: #303030 transparent;
-}
-
-/* =========================================
-   로딩 / 성공 / 실패 표시
-========================================= */
-
-.load-notice {
-  flex-shrink: 0;
-  align-self: center;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  gap: 9px;
-
-  padding: 12px 0 20px;
-
-  color: #aaaaaa;
-
-  font-size: 12px;
-  text-align: center;
-}
-
-.load-notice--success {
-  color: var(--success);
-}
-
-.load-notice--error {
-  color: var(--error);
-}
-
-/* 로딩 애니메이션 */
-
-.spinner {
-  width: 15px;
-  height: 15px;
-
-  flex-shrink: 0;
-
-  border: 2px solid #303744;
-  border-top-color: #8ca7ce;
-
-  border-radius: 50%;
-
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* =========================================
-   메시지 말풍선
-========================================= */
-
-.bubble {
-  flex-shrink: 0;
-
-  max-width: 94%;
-  width: fit-content;
-
-  padding: 19px;
-
-  border-radius: 22px;
-
-  font-size: 14px;
-  line-height: 1.85;
-
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: keep-all;
-}
-
-.bubble--sys {
-  align-self: flex-start;
-
-  background: var(--system);
-
-  border: 1px solid var(--system-border);
-}
-
-.bubble--me {
-  align-self: flex-end;
-
-  max-width: 85%;
-
-  padding: 12px 17px;
-
-  background: var(--user);
-
-  border: 1px solid var(--user-border);
-
-  border-bottom-right-radius: 6px;
-}
-
-.system-label {
-  margin-bottom: 13px;
-
-  color: #bbbbbb;
-
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.bubble-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* =========================================
-   선택 버튼
-   한 줄 최대 3개
+   선택 버튼 — V1.5.1
 ========================================= */
 
 .quick {
-  display: grid;
-
-  grid-template-columns:
-    repeat(3, minmax(0, max-content));
-
-  justify-content: start;
-  justify-items: start;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 
   gap: 8px;
 
+  width: fit-content;
   max-width: 100%;
 
   margin-top: 13px;
@@ -384,21 +18,28 @@ input:focus-visible {
   white-space: normal;
 }
 
-/* 버튼이 하나일 경우 */
+/* 버튼 행 */
 
-.quick:has(> .qbtn:only-child) {
-  grid-template-columns: minmax(0, max-content);
+.quick-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+
+  justify-content: flex-start;
+  align-items: center;
+
+  gap: 8px;
+
+  width: fit-content;
+  max-width: 100%;
 }
 
-/* 버튼이 두 개일 경우 */
-
-.quick:has(> .qbtn:nth-child(2):last-child) {
-  grid-template-columns:
-    repeat(2, minmax(0, max-content));
-}
+/* 개별 선택 버튼 */
 
 .qbtn {
-  width: fit-content;
+  flex: 0 0 auto;
+
+  width: max-content;
   max-width: 100%;
   min-width: 0;
 
@@ -418,179 +59,21 @@ input:focus-visible {
   text-align: center;
 
   white-space: normal;
-  overflow-wrap: anywhere;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 
   transition: background 0.12s ease;
 }
+
+/* 버튼 터치 효과 */
 
 .qbtn:not(:disabled):active {
   background: #465d7b;
 }
 
+/* 사용 완료 버튼 */
+
 .qbtn:disabled {
   opacity: 0.4;
-}
-
-/* =========================================
-   다시 시도하기 버튼
-========================================= */
-
-.retry-btn {
-  align-self: center;
-  flex-shrink: 0;
-
-  display: block;
-
-  margin: 8px auto;
-  padding: 12px 24px;
-
-  background: var(--button);
-
-  border: 1px solid var(--button-border);
-  border-radius: 13px;
-
-  color: var(--text);
-
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.retry-btn:not(:disabled):active {
-  background: #465d7b;
-}
-
-/* =========================================
-   하단 입력창
-========================================= */
-
-.composer {
-  flex-shrink: 0;
-
-  display: flex;
-  align-items: center;
-
-  gap: 9px;
-
-  padding: 14px;
-
-  padding-bottom:
-    calc(14px + env(safe-area-inset-bottom, 0px));
-
-  background: #0d0d0d;
-
-  border-top: 1px solid var(--border);
-}
-
-.composer__input {
-  flex: 1;
-  min-width: 0;
-
-  height: 49px;
-
-  padding: 0 13px;
-
-  background: var(--field);
-
-  border: 1px solid #393939;
-  border-radius: 19px;
-
-  color: #ffffff;
-
-  font-size: 16px;
-
-  outline: none;
-}
-
-.composer__input::placeholder {
-  color: #888888;
-  font-size: 13px;
-}
-
-.composer__input:focus {
-  border-color: #657c9d;
-}
-
-.composer__input:disabled {
-  opacity: 0.4;
-}
-
-/* =========================================
-   전송 버튼
-========================================= */
-
-.send-btn {
-  width: 49px;
-  height: 49px;
-
-  flex-shrink: 0;
-
-  display: grid;
-  place-items: center;
-
-  border: none;
-  border-radius: 17px;
-
-  background: #303236;
-  color: #ffffff;
-}
-
-.send-btn:not(:disabled):active {
-  background: #465d7b;
-}
-
-/* =========================================
-   소형 모바일 화면
-========================================= */
-
-@media (max-width: 360px) {
-
-  .topbar {
-    padding: 12px 14px;
-  }
-
-  .brand-description {
-    font-size: 9px;
-  }
-
-  .chat {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-
-  .bubble {
-    padding: 16px;
-    max-width: 96%;
-  }
-
-  .quick {
-    gap: 6px;
-  }
-
-  .qbtn {
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-
-  .composer {
-    gap: 7px;
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-}
-
-/* =========================================
-   모션 감소 접근성
-========================================= */
-
-@media (prefers-reduced-motion: reduce) {
-
-  .spinner,
-  .status-dot {
-    animation: none !important;
-  }
-
-  * {
-    transition: none !important;
-  }
+  cursor: default;
 }
