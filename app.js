@@ -1,107 +1,269 @@
+
+// =====================================================
+// APT PASS — V1.4
+// =====================================================
+
 // =====================================================
 // 0) CONFIG
 // =====================================================
-const SHEET_API =
-  "https://script.google.com/macros/s/AKfycbw_AfAAhUooWjVX0Jyne0B9M9_PdUHvg8UeKMNR05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/exec";
 
-// 캐시/로딩 UX 관련
-const ENABLE_CACHE_BUST = true; // 즉시 반영 원하면 true
-const SORT_LABELS = true;       // 버튼 목록 정렬
+const SHEET_API = "https://script.google.com/macros/s/AKfycbw_AfAAhUooWjVX0Jyne0B9M9_PdUHvg8UeKMNR05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/exec";
+
+const ENABLE_CACHE_BUST = true;
+const SORT_LABELS = true;
+
+const LOAD_TIMEOUT = 15000;
+const NOTICE_DURATION = 500;
 
 // =====================================================
 // 1) DOM
 // =====================================================
+
 const el = {
   chat: document.getElementById("chat"),
   input: document.getElementById("input"),
   send: document.getElementById("send"),
-  reset: document.getElementById("btnReset"),
   datePill: document.getElementById("datePill"),
+
+  connectionStatus:
+    document.getElementById("connectionStatus"),
+
+  connectionText:
+    document.getElementById("connectionText"),
 };
 
 // =====================================================
 // 2) STATE + DATA
 // =====================================================
+
 const state = {
   selectedGu: null,
   selectedDong: null,
+
   isLoaded: false,
   isLoading: false,
+  isComposing: false,
+
+  connection: "loading",
+
+  requestId: 0,
+  flowId: 0,
 };
 
-let ROWS = [];               // 원본 rows
-let APT_INDEX = new Map();   // normalize(name) -> row
-let GROUPS = new Map();      // Map<gu, Map<dong, string[] apts>>
-let loadPromise = null;      // ✅ 중복 로드 방지
+let ROWS = [];
+let APT_INDEX = new Map();
+let GROUPS = new Map();
+
+let loadPromise = null;
+let activeController = null;
 
 // =====================================================
 // 3) UTILS
 // =====================================================
+
 function formatKoreanDate(d = new Date()) {
-  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+  return (
+    `${d.getFullYear()}년 ` +
+    `${d.getMonth() + 1}월 ` +
+    `${d.getDate()}일`
+  );
 }
+
 function normalize(s) {
-  return (s || "").toString().trim().toLowerCase().replace(/\s+/g, "");
+  return (s ?? "")
+    .toString()
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "");
 }
+
+function clean(s) {
+  return (s ?? "").toString().trim();
+}
+
 function uniq(arr) {
   return [...new Set(arr)];
 }
+
 function sortIfNeeded(arr) {
-  return SORT_LABELS ? [...arr].sort((a, b) => a.localeCompare(b, "ko")) : arr;
+  return SORT_LABELS
+    ? [...arr].sort((a, b) => a.localeCompare(b, "ko"))
+    : arr;
 }
+
 function scrollToBottom() {
   el.chat.scrollTop = el.chat.scrollHeight;
 }
-// =====================================================
-// 3-1)
-// =====================================================
-function findAptByUnit(unitInput) {
-  const unit = parseInt(String(unitInput).replace(/[^\d]/g, ""), 10);
-  if (!Number.isFinite(unit)) return null;
 
-  for (const row of ROWS) {
-    if (!row.aliases) continue;
-
-    // 예: "101-120,301-328"
-    const ranges = String(row.aliases)
-      .split(",")
-      .map(s => s.trim())
-      .filter(Boolean);
-
-    for (const r of ranges) {
-      const m = r.match(/^(\d+)\s*-\s*(\d+)$/);
-      if (!m) continue;
-
-      const start = parseInt(m[1], 10);
-      const end   = parseInt(m[2], 10);
-
-      if (unit >= start && unit <= end) {
-        return row.apt; // ✅ apt 반환
-      }
-    }
-  }
-  return null;
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
+
+function clearChat() {
+  el.chat.replaceChildren();
+}
+
 // =====================================================
-// 4) UI (Chat render)
+// 4) CONNECTION UI
 // =====================================================
+
+function setConnectionStatus(status) {
+  state.connection = status;
+
+  el.connectionStatus.dataset.state = status;
+
+  const labels = {
+    loading: "연결 중",
+    success: "연결 성공",
+    error: "연결 실패",
+  };
+
+  el.connectionText.textContent = labels[status];
+}
+
+function setInputEnabled(enabled) {
+  el.input.disabled = !enabled;
+
+  el.send.disabled =
+    !enabled || !el.input.value.trim();
+
+  if (enabled) {
+    el.input.placeholder =
+      "아파트 이름 또는 호수를 입력해 주세요.";
+  } else if (state.connection === "error") {
+    el.input.placeholder =
+      "데이터 연결에 실패했습니다.";
+  } else {
+    el.input.placeholder =
+      "데이터 연결을 기다려 주세요.";
+  }
+}
+
+function removeLoadNotice() {
+  el.chat
+    .querySelectorAll(".load-notice")
+    .forEach(node => node.remove());
+}
+
+function renderLoadNotice(type) {
+  removeLoadNotice();
+
+  const notice = document.createElement("div");
+
+  notice.className =
+    `load-notice load-notice--${type}`;
+
+  if (type === "loading") {
+    const spinner = document.createElement("span");
+
+    spinner.className = "spinner";
+    spinner.setAttribute("aria-hidden", "true");
+
+    notice.appendChild(spinner);
+
+    notice.appendChild(
+      document.createTextNode("데이터 로드 중...")
+    );
+  }
+
+  if (type === "success") {
+    notice.textContent = "데이터 로드 완료 ✓";
+  }
+
+  if (type === "error") {
+    notice.textContent = "데이터 로드 실패 ✕";
+  }
+
+  el.chat.appendChild(notice);
+
+  return notice;
+}
+
+function renderRetryButton() {
+  const old = el.chat.querySelector(".retry-btn");
+
+  if (old) old.remove();
+
+  const btn = document.createElement("button");
+
+  btn.type = "button";
+  btn.className = "retry-btn";
+  btn.textContent = "↻ 다시 시도하기";
+
+  btn.addEventListener("click", () => {
+    if (state.isLoading) return;
+
+    btn.disabled = true;
+
+    startDataLoad();
+  });
+
+  el.chat.appendChild(btn);
+}
+
+// =====================================================
+// 5) CHAT UI
+// =====================================================
+
 function createBubble(text, who = "sys") {
   const bubble = document.createElement("article");
-  bubble.className = `bubble ${who === "me" ? "bubble--me" : "bubble--sys"}`;
-  bubble.textContent = text;
+
+  bubble.className =
+    `bubble ${who === "me" ? "bubble--me" : "bubble--sys"}`;
+
+  if (who === "sys") {
+    const label = document.createElement("div");
+
+    label.className = "system-label";
+    label.textContent = "시스템";
+
+    bubble.appendChild(label);
+  }
+
+  const content = document.createElement("div");
+
+  content.className = "bubble-text";
+  content.textContent = text;
+
+  bubble.appendChild(content);
+
   return bubble;
+}
+
+function invalidateQuickButtons() {
+  state.flowId += 1;
+
+  el.chat
+    .querySelectorAll(".qbtn")
+    .forEach(btn => {
+      btn.disabled = true;
+    });
 }
 
 function createQuickButtons(labels, onClick) {
   const wrap = document.createElement("div");
+
   wrap.className = "quick";
 
-  labels.forEach((label) => {
+  const flowId = state.flowId;
+
+  labels.forEach((label, index) => {
     const btn = document.createElement("button");
+
     btn.className = "qbtn";
     btn.type = "button";
     btn.textContent = label;
-    btn.addEventListener("click", () => onClick(label));
+
+    btn.addEventListener("click", () => {
+      if (!state.isLoaded) return;
+      if (flowId !== state.flowId) return;
+      if (btn.disabled) return;
+
+      invalidateQuickButtons();
+
+      onClick(label, index);
+    });
+
     wrap.appendChild(btn);
   });
 
@@ -109,330 +271,672 @@ function createQuickButtons(labels, onClick) {
 }
 
 function addSys(text, buttons = null) {
-  const b = createBubble(text, "sys");
-  if (buttons) b.appendChild(buttons);
-  el.chat.appendChild(b);
+  const bubble = createBubble(text, "sys");
+
+  if (buttons) {
+    bubble.appendChild(buttons);
+  }
+
+  el.chat.appendChild(bubble);
+
   scrollToBottom();
 }
 
 function addMe(text) {
-  const b = createBubble(text, "me");
-  el.chat.appendChild(b);
+  el.chat.appendChild(createBubble(text, "me"));
+
   scrollToBottom();
 }
 
 // =====================================================
-// 5) DATA LOAD + INDEX (최적화 핵심)
+// 6) GOOGLE SHEETS DATA LOAD
 // =====================================================
-async function loadSheetDataOnce() {
-  // ✅ 이미 로드 완료면 즉시 종료
-  if (state.isLoaded) return true;
 
-  // ✅ 이미 로드 중이면 같은 Promise 재사용
-  if (loadPromise) return loadPromise;
+function loadSheetDataOnce() {
+  if (state.isLoaded) {
+    return Promise.resolve(true);
+  }
 
-  state.isLoading = true;
+  if (loadPromise) {
+    return loadPromise;
+  }
+
+  const requestId = state.requestId;
+
+  const controller = new AbortController();
+
+  activeController = controller;
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, LOAD_TIMEOUT);
 
   loadPromise = (async () => {
-    const url = ENABLE_CACHE_BUST ? `${SHEET_API}?t=${Date.now()}` : SHEET_API;
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    try {
+      const url = new URL(SHEET_API);
 
-    const json = await res.json();
-    const rows = Array.isArray(json)
-      ? json
-      : (Array.isArray(json.data) ? json.data : null);
+      if (ENABLE_CACHE_BUST) {
+        url.searchParams.set("t", Date.now());
+      }
 
-    if (!rows) throw new Error("시트 응답이 배열이 아닙니다.");
+      const response = await fetch(url.toString(), {
+        cache: "no-store",
+        signal: controller.signal,
+      });
 
-    ROWS = rows;
-    buildIndexes(rows);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
 
-    state.isLoaded = true;
-    state.isLoading = false;
-    return true;
-  })().catch((err) => {
-    state.isLoaded = false;
-    state.isLoading = false;
-    loadPromise = null; // 다음 시도 가능
-    throw err;
-  });
+      const json = await response.json();
+
+      const rows = Array.isArray(json)
+        ? json
+        : Array.isArray(json?.data)
+          ? json.data
+          : null;
+
+      if (!rows) {
+        throw new Error("INVALID_DATA_FORMAT");
+      }
+
+      if (rows.length === 0) {
+        throw new Error("EMPTY_DATA");
+      }
+
+      const validRows = rows.every(row =>
+        row &&
+        typeof row === "object" &&
+        !Array.isArray(row) &&
+        Object.prototype.hasOwnProperty.call(row, "apt")
+      );
+
+      if (!validRows) {
+        throw new Error("INVALID_ROW_FORMAT");
+      }
+
+      if (requestId !== state.requestId) {
+        return false;
+      }
+
+      const indexes = buildIndexes(rows);
+
+      if (indexes.aptIndex.size === 0) {
+        throw new Error("EMPTY_SEARCH_INDEX");
+      }
+
+      // 데이터와 인덱스가 완성된 이후에만 반영
+
+      ROWS = rows;
+      APT_INDEX = indexes.aptIndex;
+      GROUPS = indexes.groups;
+
+      return true;
+
+    } finally {
+      clearTimeout(timeout);
+
+      if (activeController === controller) {
+        activeController = null;
+      }
+
+      if (requestId === state.requestId) {
+        loadPromise = null;
+      }
+    }
+  })();
 
   return loadPromise;
 }
 
-function buildIndexes(rows) {
-  // 1) apt/alias 인덱스
-  APT_INDEX = new Map();
+// =====================================================
+// 7) SEARCH INDEX
+// =====================================================
 
-  rows.forEach((row) => {
-    const apt = (row.apt || "").toString().trim();
-    const aliases = (row.aliases || "").toString().trim();
+function buildIndexes(rows) {
+  const aptIndex = new Map();
+  const groups = new Map();
+
+  rows.forEach(row => {
+    const apt = clean(row.apt);
+    const aliases = clean(row.aliases);
 
     const names = [
       apt,
-      ...aliases.split(",").map(s => s.trim()).filter(Boolean),
+
+      ...aliases
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean),
     ];
 
-    names.forEach((name) => {
+    names.forEach(name => {
       const key = normalize(name);
-      if (key) APT_INDEX.set(key, row);
+
+      if (!key) return;
+
+      if (!aptIndex.has(key)) {
+        aptIndex.set(key, []);
+      }
+
+      const matches = aptIndex.get(key);
+
+      if (!matches.includes(row)) {
+        matches.push(row);
+      }
     });
-  });
 
-  // 2) 구->동->아파트 그룹
-  GROUPS = new Map();
+    const gu = clean(row.gu);
+    const dong = clean(row.dong);
 
-  rows.forEach((r) => {
-    const gu = (r.gu || "").toString().trim();
-    const dong = (r.dong || "").toString().trim();
-    const apt = (r.apt || "").toString().trim();
     if (!gu || !dong || !apt) return;
 
-    if (!GROUPS.has(gu)) GROUPS.set(gu, new Map());
-    const dongMap = GROUPS.get(gu);
+    if (!groups.has(gu)) {
+      groups.set(gu, new Map());
+    }
 
-    if (!dongMap.has(dong)) dongMap.set(dong, []);
+    const dongMap = groups.get(gu);
+
+    if (!dongMap.has(dong)) {
+      dongMap.set(dong, []);
+    }
+
     dongMap.get(dong).push(apt);
   });
 
-  // 중복 제거
-  for (const [gu, dongMap] of GROUPS.entries()) {
+  for (const dongMap of groups.values()) {
     for (const [dong, apts] of dongMap.entries()) {
       dongMap.set(dong, uniq(apts));
     }
   }
+
+  return {
+    aptIndex,
+    groups,
+  };
 }
 
 // =====================================================
-// 6) SEARCH (free text)
+// 8) DATA LOAD UX
 // =====================================================
-function findByName(input) {
-  const key = normalize(input);
-  if (!key) return { type: "none" };
 
-  // 1) 정확 매칭
-  const exact = APT_INDEX.get(key);
-  if (exact) return { type: "hit", row: exact };
+async function startDataLoad() {
+  if (state.isLoading) return;
 
-  // 2) 부분 매칭 후보(최대 5개)
-  const candidates = [];
-  for (const [k, row] of APT_INDEX.entries()) {
-    if (k.includes(key) || key.includes(k)) candidates.push(row.apt);
+  const requestId = ++state.requestId;
+
+  state.isLoading = true;
+  state.isLoaded = false;
+
+  state.selectedGu = null;
+  state.selectedDong = null;
+
+  invalidateQuickButtons();
+
+  if (activeController) {
+    activeController.abort();
+    activeController = null;
   }
 
-  const uniqCandidates = uniq(candidates).slice(0, 5);
+  loadPromise = null;
 
-  if (uniqCandidates.length === 1) {
-    const row = APT_INDEX.get(normalize(uniqCandidates[0]));
-    return { type: "hit", row, fuzzy: true };
-  }
-  if (uniqCandidates.length > 1) {
-    return { type: "candidates", candidates: uniqCandidates };
-  }
-  return { type: "none" };
-}
+  ROWS = [];
+  APT_INDEX = new Map();
+  GROUPS = new Map();
 
-function handleSend() {
-  const msg = el.input.value;
-  if (!msg.trim()) return;
+  clearChat();
 
-  addMe(msg);
   el.input.value = "";
 
-  if (!state.isLoaded) {
-    addSys("데이터 로드 중입니다. 잠시 후 다시 시도해주세요.");
+  setConnectionStatus("loading");
+  setInputEnabled(false);
+
+  renderLoadNotice("loading");
+
+  try {
+    const loaded = await loadSheetDataOnce();
+
+    if (requestId !== state.requestId) return;
+
+    if (!loaded) {
+      throw new Error("LOAD_NOT_COMPLETED");
+    }
+
+    setConnectionStatus("success");
+
+    const notice = renderLoadNotice("success");
+
+    await delay(NOTICE_DURATION);
+
+    if (requestId !== state.requestId) return;
+
+    notice.remove();
+
+    state.isLoaded = true;
+    state.isLoading = false;
+
+    renderHome();
+
+    setInputEnabled(true);
+
+  } catch (error) {
+    if (requestId !== state.requestId) return;
+
+    state.isLoaded = false;
+
+    ROWS = [];
+    APT_INDEX = new Map();
+    GROUPS = new Map();
+
+    clearChat();
+
+    setConnectionStatus("error");
+    setInputEnabled(false);
+
+    const notice = renderLoadNotice("error");
+
+    await delay(NOTICE_DURATION);
+
+    if (requestId !== state.requestId) return;
+
+    notice.remove();
+
+    state.isLoading = false;
+
+    renderRetryButton();
+  }
+}
+
+// =====================================================
+// 9) APARTMENT INFO OUTPUT
+// =====================================================
+
+function showApartmentInfo(row, fuzzy = false) {
+  if (!row) {
+    addSys("정보를 찾지 못했어요.");
+    renderSearchAgain();
     return;
   }
 
-// ✅ 1️⃣ 숫자만 입력 → 호수 검색
-  if (/^\d+$/.test(msg.trim())) {
+  const info = (row.info ?? row.txt ?? "").toString();
+
+  const title =
+    `[${row.apt}]${fuzzy ? " (유사 매칭)" : ""}`;
+
+  addSys(
+    `${title}\n\n` +
+    `${info || "(등록된 내용이 없어요)"}`
+  );
+
+  renderSearchAgain();
+}
+
+// =====================================================
+// 10) APARTMENT NAME / ALIAS SEARCH
+// =====================================================
+
+function findByName(input) {
+  const key = normalize(input);
+
+  if (!key) {
+    return { type: "none" };
+  }
+
+  // 정확히 일치하는 아파트명 또는 별칭
+
+  const exact = APT_INDEX.get(key) || [];
+
+  if (exact.length === 1) {
+    return {
+      type: "hit",
+      row: exact[0],
+    };
+  }
+
+  if (exact.length > 1) {
+    return {
+      type: "candidates",
+      candidates: exact,
+    };
+  }
+
+  // 기존 부분 일치 검색 방식 유지
+
+  const candidates = new Set();
+
+  for (const [k, rows] of APT_INDEX.entries()) {
+    if (k.includes(key) || key.includes(k)) {
+      rows.forEach(row => candidates.add(row));
+    }
+  }
+
+  const matches = [...candidates].slice(0, 5);
+
+  if (matches.length === 1) {
+    return {
+      type: "hit",
+      row: matches[0],
+      fuzzy: true,
+    };
+  }
+
+  if (matches.length > 1) {
+    return {
+      type: "candidates",
+      candidates: matches,
+    };
+  }
+
+  return { type: "none" };
+}
+
+function renderCandidates(candidates) {
+  const labels = candidates.map(row => {
+    const location = [
+      clean(row.gu),
+      clean(row.dong),
+    ].filter(Boolean).join(" ");
+
+    return location
+      ? `${row.apt} (${location})`
+      : clean(row.apt);
+  });
+
+  addSys(
+    "비슷한 항목이 여러 개 있어요.\n" +
+    "조회할 아파트를 선택해 주세요.",
+
+    createQuickButtons(labels, (label, index) => {
+      const row = candidates[index];
+
+      addMe(label);
+
+      showApartmentInfo(row);
+    })
+  );
+}
+
+// =====================================================
+// 11) UNIT SEARCH
+// 기존 aliases 호수 범위 검색 유지
+// =====================================================
+
+function findAptByUnit(unitInput) {
+  const unit = parseInt(
+    String(unitInput).replace(/[^\d]/g, ""),
+    10
+  );
+
+  if (!Number.isFinite(unit)) {
+    return null;
+  }
+
+  for (const row of ROWS) {
+    if (!row.aliases) continue;
+
+    const ranges = String(row.aliases)
+      .split(",")
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    for (const range of ranges) {
+      const match = range.match(
+        /^(\d+)\s*-\s*(\d+)$/
+      );
+
+      if (!match) continue;
+
+      const start = parseInt(match[1], 10);
+      const end = parseInt(match[2], 10);
+
+      if (unit >= start && unit <= end) {
+        return row.apt;
+      }
+    }
+  }
+
+  return null;
+}
+
+// =====================================================
+// 12) INPUT SEARCH
+// =====================================================
+
+function handleSend() {
+  if (!state.isLoaded) return;
+  if (state.isLoading) return;
+  if (state.isComposing) return;
+
+  const msg = el.input.value.trim();
+
+  if (!msg) return;
+
+  invalidateQuickButtons();
+
+  state.selectedGu = null;
+  state.selectedDong = null;
+
+  addMe(msg);
+
+  el.input.value = "";
+  el.send.disabled = true;
+
+  // 숫자 또는 숫자+호 입력만 호수 검색
+
+  if (/^\d+\s*호?$/.test(msg)) {
     const apt = findAptByUnit(msg);
+
     if (apt) {
       addSys(`[${apt}] 입니다`);
     } else {
       addSys("해당 호수를 찾지 못했어요.");
     }
+
+    renderSearchAgain();
+
     return;
   }
 
-  const res = findByName(msg);
+  // 나머지 입력은 아파트명 / 별칭 검색
 
-  if (res.type === "hit") {
-    const row = res.row;
-    const info = (row.info ?? row.txt ?? "").toString();
-    addSys(`[${row.apt}]${res.fuzzy ? " (유사 매칭)" : ""}\n\n${info || "(등록된 내용이 없어요)"}`);
-    return;
-  }
+  const result = findByName(msg);
 
-  if (res.type === "candidates") {
-    addSys(
-      "비슷한 항목이 여러 개 있어요. 버튼으로 선택해 주세요.",
-      createQuickButtons(res.candidates, (apt) => {
-        addMe(apt);
-        const row = APT_INDEX.get(normalize(apt));
-        const info = (row?.info ?? row?.txt ?? "").toString();
-        addSys(`[${row?.apt || apt}]\n\n${info || "(등록된 내용이 없어요)"}`);
-      })
+  if (result.type === "hit") {
+    showApartmentInfo(
+      result.row,
+      result.fuzzy === true
     );
+
     return;
   }
 
-  addSys("일치하는 항목을 찾지 못했어요. (오타/띄어쓰기/별칭 확인)");
+  if (result.type === "candidates") {
+    renderCandidates(result.candidates);
+
+    return;
+  }
+
+  addSys(
+    "일치하는 항목을 찾지 못했어요.\n" +
+    "아파트명 또는 별칭을 확인해 주세요."
+  );
+
+  renderSearchAgain();
 }
 
 // =====================================================
-// 7) GUIDED FLOW (구 -> 동 -> 아파트)
+// 13) GUIDED SEARCH
+// 구 → 동 → 아파트 → info
 // =====================================================
+
 function startGuided() {
+  if (!state.isLoaded) return;
+
   state.selectedGu = null;
   state.selectedDong = null;
 
-  if (!state.isLoaded) {
-    addSys("데이터 로드 중… ⏳");
+  addMe("선택해서 찾기");
+
+  const gus = sortIfNeeded([...GROUPS.keys()]);
+
+  if (!gus.length) {
+    addSys("구 목록이 비어 있어요.");
+    renderSearchAgain();
     return;
   }
 
-  const gus = sortIfNeeded([...GROUPS.keys()]);
-  addSys("구를 선택해 주세요.", createQuickButtons(gus, pickGu));
+  addSys(
+    "구를 선택하세요.",
+    createQuickButtons(gus, pickGu)
+  );
 }
 
 function pickGu(gu) {
   state.selectedGu = gu;
+  state.selectedDong = null;
+
   addMe(gu);
 
   const dongMap = GROUPS.get(gu);
-  const dongs = dongMap ? sortIfNeeded([...dongMap.keys()]) : [];
+
+  const dongs = dongMap
+    ? sortIfNeeded([...dongMap.keys()])
+    : [];
 
   if (!dongs.length) {
-    addSys("동 목록이 비어 있어요. 시트 데이터를 확인해 주세요.");
+    addSys("동 목록이 비어 있어요.");
+    renderSearchAgain();
     return;
   }
 
-  addSys("동을 선택해 주세요.", createQuickButtons(dongs, pickDong));
+  addSys(
+    "동을 선택하세요.",
+    createQuickButtons(dongs, pickDong)
+  );
 }
 
 function pickDong(dong) {
   state.selectedDong = dong;
+
   addMe(dong);
 
   const dongMap = GROUPS.get(state.selectedGu);
+
   const apts = dongMap?.get(dong) || [];
 
   if (!apts.length) {
-    addSys("아파트 목록이 비어 있어요. 시트 데이터를 확인해 주세요.");
+    addSys("아파트 목록이 비어 있어요.");
+    renderSearchAgain();
     return;
   }
 
-  addSys("아파트를 선택해 주세요.", createQuickButtons(sortIfNeeded(apts), pickApt));
+  addSys(
+    "아파트를 선택하세요.",
+
+    createQuickButtons(
+      sortIfNeeded(apts),
+      pickApt
+    )
+  );
 }
 
 function pickApt(apt) {
   addMe(apt);
 
   const row = ROWS.find(r =>
-    (r.gu || "").toString().trim() === state.selectedGu &&
-    (r.dong || "").toString().trim() === state.selectedDong &&
-    (r.apt || "").toString().trim() === apt
+    clean(r.gu) === state.selectedGu &&
+    clean(r.dong) === state.selectedDong &&
+    clean(r.apt) === apt
   );
 
-  if (!row) {
-    addSys("정보를 찾지 못했어요. 다시 시도해 주세요.");
-    return;
-  }
+  // 최종 아파트 선택 즉시 info 출력
+  // 호수 검색 함수 호출 금지
 
-  const info = (row.info ?? row.txt ?? "").toString();
-  addSys(`[${row.apt}]\n\n${info || "(등록된 내용이 없어요)"}\n`);
-
-  addSys(
-    "다시 조회할까요?",
-    createQuickButtons(["선택해서 찾기", "그냥 입력하기"], (x) => {
-      if (x === "선택해서 찾기") startGuided();
-      else el.input.focus();
-    })
-  );
+  showApartmentInfo(row);
 }
 
 // =====================================================
-// 8) HOME / RESET (UX 순서 고정)
+// 14) HOME / NEXT SEARCH
 // =====================================================
+
 function renderHome() {
   addSys(
     "원하는 방식으로 조회하세요.\n\n" +
-    "1) 선택해서 찾기: 구 → 동 → 아파트\n" +
-    "2) 하단 입력창에 아파트명(또는 별칭) 입력\n" +
-    "3) 하단 입력창에 하이투모로 호수 입력",
-    createQuickButtons(["선택해서 찾기"], startGuided)
+
+    "• 선택해서 찾기: 구 → 동 → 아파트\n" +
+
+    "• 입력창에 아파트명(또는 별칭) 입력\n" +
+
+    "• 하이투모로 호수만 입력 Ex) 705호 → 705",
+
+    createQuickButtons(
+      ["선택해서 찾기"],
+      startGuided
+    )
   );
 }
 
-function renderLoading() {
-  addSys("데이터 로드 중… ⏳");
-}
-
-/**
- * ✅ 초기화 UX:
- * - 로드 완료 후: 홈 안내 보여줌
- * - 로드 전/로딩 중: 로딩 문구 보여줌
- */
-function resetAll() {
-  el.chat.innerHTML = "";
+function renderSearchAgain() {
   state.selectedGu = null;
   state.selectedDong = null;
 
-  if (state.isLoaded) renderHome();
-  else renderLoading();
+  addSys(
+    "다시 조회할까요?",
 
-  scrollToBottom();
-  setTimeout(() => el.input.focus(), 100);
+    createQuickButtons(
+      ["선택해서 찾기"],
+      startGuided
+    )
+  );
 }
 
 // =====================================================
-// 9) EVENTS
+// 15) EVENTS
 // =====================================================
+
 function bindEvents() {
   el.send.addEventListener("click", handleSend);
-  el.input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") handleSend();
+
+  el.input.addEventListener("input", () => {
+    el.send.disabled =
+      !state.isLoaded ||
+      state.isLoading ||
+      !el.input.value.trim();
   });
 
-  // 초기화 버튼도 UX 유지 (로드 완료면 홈, 아니면 로딩)
-  el.reset.addEventListener("click", resetAll);
+  el.input.addEventListener("compositionstart", () => {
+    state.isComposing = true;
+  });
+
+  el.input.addEventListener("compositionend", () => {
+    state.isComposing = false;
+  });
+
+  el.input.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+
+    if (
+      event.isComposing ||
+      state.isComposing ||
+      event.keyCode === 229
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+
+    handleSend();
+  });
 }
 
 // =====================================================
-// 10) BOOT (로드 완료 → 안내 멘트 순서 고정)
+// 16) BOOT
 // =====================================================
-window.addEventListener("DOMContentLoaded", async () => {
+
+window.addEventListener("DOMContentLoaded", () => {
   el.datePill.textContent = formatKoreanDate();
+
   bindEvents();
 
-  // 0) 처음엔 로딩만 보여주기
-  el.chat.innerHTML = "";
-  renderLoading();
-
-  try {
-    // 1) 데이터 로드
-    await loadSheetDataOnce();
-
-    // 2) ✅ 로드 완료 → 홈 안내 순서
-    el.chat.innerHTML = "";
-    addSys("데이터 로드 완료 ✅");
-    renderHome();
-
-  } catch (err) {
-    addSys(
-      "시트 연동 실패 ❌\n" +
-      "- SHEET_API 주소 확인\n" +
-      "- Apps Script 웹앱 권한(모든 사용자)\n" +
-      "- 시트 탭/응답 확인\n\n" +
-      "에러: " + String(err)
-    );
-    console.error(err);
-  }
+  startDataLoad();
 });
-
-
-
-
-
