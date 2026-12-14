@@ -1,9 +1,11 @@
 
-/* =========================================
-   APT PASS — V1.5.1
-========================================= */
+/* =====================================================
+   APT PASS — V1.6 OPTIMIZED
+   Responsive UI
+===================================================== */
 
 :root {
+
   color-scheme: dark;
 
   --bg: #090909;
@@ -18,6 +20,7 @@
 
   --button: #34445c;
   --button-border: #495c76;
+  --button-active: #465d7b;
 
   --field: #191919;
   --border: #303030;
@@ -28,6 +31,17 @@
 
   --max-width: 650px;
 
+  --chat-padding: 16px;
+  --chat-gap: 14px;
+
+  --bubble-padding: 19px;
+  --bubble-radius: 22px;
+  --bubble-max-width: 94%;
+
+  --button-gap: 8px;
+  --button-padding-x: 15px;
+  --button-padding-y: 12px;
+
   --font:
     system-ui,
     -apple-system,
@@ -36,11 +50,12 @@
     "Apple SD Gothic Neo",
     "Malgun Gothic",
     sans-serif;
+
 }
 
-/* =========================================
-   기본 설정
-========================================= */
+/* =====================================================
+   1. RESET
+===================================================== */
 
 * {
   box-sizing: border-box;
@@ -67,12 +82,13 @@ input {
 }
 
 button {
-  cursor: pointer;
   color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 button:disabled {
-  opacity: 0.35;
+  opacity: 0.4;
   cursor: default;
 }
 
@@ -82,11 +98,15 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-/* =========================================
-   전체 레이아웃
-========================================= */
+/* =====================================================
+   2. APP LAYOUT
+===================================================== */
 
 .app {
+
+  display: flex;
+  flex-direction: column;
+
   width: 100%;
   max-width: var(--max-width);
 
@@ -95,20 +115,26 @@ input:focus-visible {
 
   margin: 0 auto;
 
-  display: flex;
-  flex-direction: column;
+  padding-top:
+    env(safe-area-inset-top, 0px);
 
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-left:
+    env(safe-area-inset-left, 0px);
+
+  padding-right:
+    env(safe-area-inset-right, 0px);
 
   overflow: hidden;
+
 }
 
-/* =========================================
-   상단 헤더
-========================================= */
+/* =====================================================
+   3. HEADER
+===================================================== */
 
 .topbar {
-  flex-shrink: 0;
+
+  flex: 0 0 auto;
 
   display: flex;
   flex-direction: column;
@@ -118,17 +144,21 @@ input:focus-visible {
   padding: 12px 20px;
 
   border-bottom: 1px solid #292929;
+
 }
 
 .header-main {
+
   display: flex;
   justify-content: space-between;
   align-items: center;
 
   gap: 10px;
+
 }
 
 .brand-sub {
+
   color: var(--muted);
 
   font-size: 12px;
@@ -136,27 +166,33 @@ input:focus-visible {
   letter-spacing: 1px;
 
   white-space: nowrap;
+
 }
 
 .brand-description {
-  color: #888888;
+
+  color: #999999;
 
   font-size: 10px;
 
-  white-space: nowrap;
+  text-align: right;
+
 }
 
 .header-status {
+
   display: flex;
   justify-content: flex-end;
   align-items: center;
+
 }
 
-/* =========================================
-   연결 상태
-========================================= */
+/* =====================================================
+   4. CONNECTION STATUS
+===================================================== */
 
 .connection-status {
+
   display: flex;
   align-items: center;
 
@@ -166,16 +202,20 @@ input:focus-visible {
   font-weight: 650;
 
   white-space: nowrap;
+
 }
 
 .status-dot {
+
   width: 7px;
   height: 7px;
 
-  flex-shrink: 0;
+  flex: 0 0 auto;
 
   border-radius: 50%;
+
   background: currentColor;
+
 }
 
 .connection-status[data-state="loading"] {
@@ -196,6 +236,7 @@ input:focus-visible {
 }
 
 @keyframes pulse {
+
   0%, 100% {
     opacity: 1;
   }
@@ -203,14 +244,16 @@ input:focus-visible {
   50% {
     opacity: 0.35;
   }
+
 }
 
-/* =========================================
-   날짜 배지
-========================================= */
+/* =====================================================
+   5. DATE
+===================================================== */
 
 .date-pill {
-  flex-shrink: 0;
+
+  flex: 0 0 auto;
   align-self: center;
 
   margin: 20px 0 16px;
@@ -223,39 +266,51 @@ input:focus-visible {
 
   font-size: 12px;
   text-align: center;
+
 }
 
-/* =========================================
-   채팅 영역
-========================================= */
+/* =====================================================
+   6. CHAT
+===================================================== */
 
 .chat {
-  flex: 1;
+
+  flex: 1 1 auto;
+
+  min-width: 0;
   min-height: 0;
 
   display: flex;
   flex-direction: column;
 
-  gap: 14px;
+  gap: var(--chat-gap);
 
-  overflow-y: auto;
   overflow-x: hidden;
+  overflow-y: auto;
 
-  padding: 8px 16px 24px;
+  padding:
+    8px
+    var(--chat-padding)
+    24px;
 
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+
+  overflow-anchor: none;
 
   scrollbar-width: thin;
   scrollbar-color: #303030 transparent;
+
+  -webkit-overflow-scrolling: touch;
+
 }
 
-/* =========================================
-   로딩 / 성공 / 실패 표시
-========================================= */
+/* =====================================================
+   7. LOADING UI
+===================================================== */
 
 .load-notice {
-  flex-shrink: 0;
+
+  flex: 0 0 auto;
   align-self: center;
 
   display: flex;
@@ -270,6 +325,7 @@ input:focus-visible {
 
   font-size: 12px;
   text-align: center;
+
 }
 
 .load-notice--success {
@@ -281,10 +337,11 @@ input:focus-visible {
 }
 
 .spinner {
+
   width: 15px;
   height: 15px;
 
-  flex-shrink: 0;
+  flex: 0 0 auto;
 
   border: 2px solid #303744;
   border-top-color: #8ca7ce;
@@ -292,126 +349,149 @@ input:focus-visible {
   border-radius: 50%;
 
   animation: spin 0.8s linear infinite;
+
 }
 
 @keyframes spin {
+
   to {
     transform: rotate(360deg);
   }
+
 }
 
-/* =========================================
-   메시지 말풍선
-========================================= */
+/* =====================================================
+   8. MESSAGE BUBBLES
+===================================================== */
 
 .bubble {
-  flex-shrink: 0;
 
-  max-width: 94%;
+  flex: 0 0 auto;
+
   width: fit-content;
+  max-width: var(--bubble-max-width);
+  min-width: 0;
 
-  padding: 19px;
+  padding: var(--bubble-padding);
 
-  border-radius: 22px;
+  border-radius: var(--bubble-radius);
 
   font-size: 14px;
   line-height: 1.85;
 
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: keep-all;
+
 }
 
 .bubble--sys {
+
   align-self: flex-start;
 
-  background: var(--system);
+  background-color: var(--system);
 
   border: 1px solid var(--system-border);
+
 }
 
 .bubble--me {
+
   align-self: flex-end;
 
   max-width: 85%;
 
   padding: 12px 17px;
 
-  background: var(--user);
+  background-color: var(--user);
 
   border: 1px solid var(--user-border);
 
   border-bottom-right-radius: 6px;
+
 }
 
 .system-label {
+
   margin-bottom: 13px;
 
   color: #bbbbbb;
 
   font-size: 12px;
   font-weight: 700;
+
 }
 
 .bubble-text {
+
+  min-width: 0;
+
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  word-break: keep-all;
+
 }
 
-/* =========================================
-   선택 버튼 — V1.5.1
-   Flexbox 기반 배열
-========================================= */
+/* =====================================================
+   9. RESPONSIVE QUICK BUTTONS
+===================================================== */
 
 .quick {
+
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 
-  gap: 8px;
+  gap: var(--button-gap);
 
   width: fit-content;
   max-width: 100%;
+  min-width: 0;
 
   margin-top: 13px;
 
   white-space: normal;
+
 }
 
-/* 개별 버튼 행 */
-
 .quick-row {
+
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
 
   justify-content: flex-start;
-  align-items: center;
+  align-items: flex-start;
 
-  gap: 8px;
+  gap: var(--button-gap);
 
   width: fit-content;
   max-width: 100%;
   min-width: 0;
+
 }
 
-/* 개별 선택 버튼 */
-
 .qbtn {
+
   flex: 0 0 auto;
 
   width: max-content;
   max-width: 100%;
   min-width: 0;
 
-  padding: 12px 15px;
+  min-height: 44px;
 
-  background: var(--button);
+  padding:
+    var(--button-padding-y)
+    var(--button-padding-x);
+
+  margin: 0;
+
+  background-color: var(--button);
 
   border: 1px solid var(--button-border);
   border-radius: 13px;
 
-  color: #f2f2f2;
+  color: var(--text);
 
   font-size: 14px;
   font-weight: 650;
@@ -420,35 +500,68 @@ input:focus-visible {
   text-align: center;
 
   white-space: normal;
-  overflow-wrap: anywhere;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 
-  transition: background 0.12s ease;
+  transition:
+    background-color 0.12s ease;
+
 }
 
 .qbtn:not(:disabled):active {
-  background: #465d7b;
+  background-color: var(--button-active);
 }
 
 .qbtn:disabled {
   opacity: 0.4;
-  cursor: default;
 }
 
-/* =========================================
-   다시 시도하기 버튼
-========================================= */
+/* 버튼의 실제 너비를 측정하는 임시 상태 */
+
+.quick--measuring {
+
+  position: absolute;
+
+  visibility: hidden;
+  pointer-events: none;
+
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+
+  width: max-content;
+  max-width: none;
+
+  margin: 0;
+
+}
+
+.quick--measuring > .qbtn {
+
+  flex: 0 0 auto;
+
+  width: max-content;
+  max-width: none;
+
+  white-space: nowrap;
+
+}
+
+/* =====================================================
+   10. RETRY
+===================================================== */
 
 .retry-btn {
-  align-self: center;
-  flex-shrink: 0;
 
-  display: block;
+  flex: 0 0 auto;
+  align-self: center;
+
+  min-height: 44px;
 
   margin: 8px auto;
   padding: 12px 24px;
 
-  background: var(--button);
+  background-color: var(--button);
 
   border: 1px solid var(--button-border);
   border-radius: 13px;
@@ -457,18 +570,20 @@ input:focus-visible {
 
   font-size: 13px;
   font-weight: 650;
+
 }
 
 .retry-btn:not(:disabled):active {
-  background: #465d7b;
+  background-color: var(--button-active);
 }
 
-/* =========================================
-   하단 입력창
-========================================= */
+/* =====================================================
+   11. COMPOSER
+===================================================== */
 
 .composer {
-  flex-shrink: 0;
+
+  flex: 0 0 auto;
 
   display: flex;
   align-items: center;
@@ -483,12 +598,14 @@ input:focus-visible {
   background: #0d0d0d;
 
   border-top: 1px solid var(--border);
+
 }
 
 .composer__input {
-  flex: 1;
-  min-width: 0;
 
+  flex: 1 1 auto;
+
+  min-width: 0;
   height: 49px;
 
   padding: 0 13px;
@@ -503,11 +620,15 @@ input:focus-visible {
   font-size: 16px;
 
   outline: none;
+
 }
 
 .composer__input::placeholder {
+
   color: #888888;
+
   font-size: 13px;
+
 }
 
 .composer__input:focus {
@@ -518,15 +639,12 @@ input:focus-visible {
   opacity: 0.4;
 }
 
-/* =========================================
-   전송 버튼
-========================================= */
-
 .send-btn {
+
+  flex: 0 0 auto;
+
   width: 49px;
   height: 49px;
-
-  flex-shrink: 0;
 
   display: grid;
   place-items: center;
@@ -536,17 +654,26 @@ input:focus-visible {
 
   background: #303236;
   color: #ffffff;
+
 }
 
 .send-btn:not(:disabled):active {
-  background: #465d7b;
+  background-color: var(--button-active);
 }
 
-/* =========================================
-   소형 모바일 화면
-========================================= */
+/* =====================================================
+   12. SMALL MOBILE
+===================================================== */
 
 @media (max-width: 360px) {
+
+  :root {
+
+    --chat-padding: 12px;
+    --bubble-padding: 16px;
+    --bubble-max-width: 96%;
+
+  }
 
   .topbar {
     padding: 12px 14px;
@@ -556,45 +683,53 @@ input:focus-visible {
     font-size: 9px;
   }
 
-  .chat {
-    padding-left: 12px;
-    padding-right: 12px;
+  .composer {
+
+    gap: 7px;
+
+    padding-left: 10px;
+    padding-right: 10px;
+
   }
 
-  .bubble {
-    padding: 16px;
-    max-width: 96%;
+}
+
+/* =====================================================
+   13. LANDSCAPE / SHORT VIEWPORT
+===================================================== */
+
+@media (max-height: 480px) {
+
+  .topbar {
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 
-  .quick,
-  .quick-row {
-    gap: 8px;
-  }
-
-  .qbtn {
-    padding-left: 15px;
-    padding-right: 15px;
+  .date-pill {
+    margin: 8px 0;
   }
 
   .composer {
-    gap: 7px;
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-top: 8px;
   }
+
 }
 
-/* =========================================
-   모션 감소 접근성
-========================================= */
+/* =====================================================
+   14. ACCESSIBILITY
+===================================================== */
 
 @media (prefers-reduced-motion: reduce) {
 
   .spinner,
   .status-dot {
-    animation: none !important;
+    animation: none;
   }
 
-  * {
-    transition: none !important;
+  .qbtn {
+    transition: none;
   }
+
 }
+
+/* END — APT PASS V1.6 */
