@@ -115,6 +115,12 @@ const COLLATOR = new Intl.Collator("ko");
 // 3. UTILS
 // =====================================================
 
+function formatKoreanDate(d = new Date()) {
+
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+
+}
+
 function clean(value) {
 
   return (value ?? "")
