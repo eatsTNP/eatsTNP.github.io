@@ -1,148 +1,48 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 
 <head>
-
   <meta charset="UTF-8" />
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1, viewport-fit=cover"
-  />
-
-  <meta
-    name="theme-color"
-    content="#090909"
-  />
-
-  <meta
-    name="color-scheme"
-    content="dark"
-  />
-
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#090909" />
+  <meta name="color-scheme" content="dark" />
   <title>APT PASS</title>
-
-  <link
-    rel="stylesheet"
-    href="./styles.css?v=1.7.1"
-  />
-
+  <link rel="stylesheet" href="./styles.css?v=1.8.1" />
 </head>
 
 <body>
-
   <main class="app">
-
-    <!-- =====================================
-         HEADER
-    ====================================== -->
-
     <header class="topbar">
-
       <div class="header-main">
-
-        <div class="brand-sub">
-          APT PASS
-        </div>
-
+        <button id="home" class="brand-sub" type="button" aria-label="APT PASS 홈으로 이동" disabled>APT PASS</button>
         <div class="brand-description">
           APARTMENT PASS SYSTEM
         </div>
-
       </div>
-
       <div class="header-status">
-
-        <div
-          id="connectionStatus"
-          class="connection-status"
-          data-state="loading"
-          role="status"
-        >
-
-          <span
-            class="status-dot"
-            aria-hidden="true"
-          ></span>
-
+        <div id="connectionStatus" class="connection-status" data-state="loading" role="status">
+          <span class="status-dot" aria-hidden="true"></span>
           <span id="connectionText">
             연결 중
           </span>
-
         </div>
-
       </div>
-
     </header>
-
-    <!-- =====================================
-         CHAT
-    ====================================== -->
-
-    <section
-      id="chat"
-      class="chat"
-      aria-label="채팅 영역"
-      aria-live="polite"
-    ></section>
-
-    <!-- =====================================
-         COMPOSER
-    ====================================== -->
-
+    <section id="chat" class="chat" aria-label="채팅 영역" aria-live="polite"></section>
     <footer class="composer">
-
-      <input
-        id="input"
-        class="composer__input"
-        type="text"
-        placeholder="데이터 연결을 기다려 주세요."
-        aria-label="아파트 이름 또는 호수"
-        autocomplete="off"
-        enterkeyhint="send"
-        disabled
-      />
-
-      <!-- ChatGPT Style Send Button -->
-
-      <button
-        id="send"
-        class="send-btn"
-        type="button"
-        aria-label="전송"
-        disabled
-      >
-
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="26"
-          height="26"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-
+      <div id="suggestions" class="suggestions" role="listbox" aria-label="검색 자동완성" hidden></div>
+      <input id="input" class="composer__input" type="text" placeholder="데이터 연결을 기다려 주세요." aria-label="아파트 이름 또는 호수"
+        role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" autocomplete="off"
+        enterkeyhint="send" disabled />
+      <button id="send" class="send-btn" type="button" aria-label="전송" disabled>
+        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 19V5M5 12L12 5L19 12" />
-
         </svg>
-
       </button>
-
     </footer>
-
   </main>
-
-  <!-- =====================================
-       APPLICATION SCRIPT
-  ====================================== -->
-
-  <script src="./app.js?v=1.7.1"></script>
-
+  <script src="./app.js?v=1.8.1"></script>
 </body>
 
 </html>
