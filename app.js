@@ -1,18 +1,18 @@
-// APT PASS V1.8.1 — compact deployment code; readable full source included.
+// APT PASS V1.9.0 — compact deployment code; readable full source included.
 "use strict";
 const SHEET_API = "https://script.google.com/macros/s/AKfycbw_AfAAhUooWjVX0Jyne0B9M9_PdUHvg8UeKMN" +
-    "R05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/exec";
+        "R05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/exec";
 const CONFIG = Object.freeze({
-    VERSION: "1.8.1",
+    VERSION: "1.9.0",
     ENABLE_CACHE_BUST: true,
     SORT_LABELS: true,
     LOAD_TIMEOUT: 30000,
     NOTICE_DURATION: 500,
     MAX_BUTTONS_PER_ROW: 3,
     MAX_FUZZY_RESULTS: 5,
-    MAX_SUGGESTIONS: 5
+    MAX_SUGGESTIONS: 5,
+    ADMIN_DATA_PAGE_SIZE: 40
 });
-
 const el = {};
 function initializeDOM() {
     const ids = [
@@ -43,7 +43,6 @@ const state = {
     requestId: 0,
     flowId: 0
 };
-
 let ROWS = [];
 let APT_INDEX = new Map();
 let GROUPS = new Map();
@@ -132,13 +131,13 @@ function getAvailableButtonWidth(bubble) {
     return Math.max(1, Math.floor(innerWidth));
 }
 function layoutQuickButtons(wrap) {
-    if (!wrap.isConnected)
+    if (!wrap.isConnected) 
         return;
     const bubble = wrap.closest(".bubble");
-    if (!bubble)
+    if (!bubble) 
         return;
     const buttons = Array.from(wrap.querySelectorAll(".qbtn"));
-    if (!buttons.length)
+    if (!buttons.length) 
         return;
     const availableWidth = getAvailableButtonWidth(bubble);
     const gap = px(getComputedStyle(wrap).columnGap);
@@ -184,14 +183,14 @@ function layoutQuickButtons(wrap) {
         } finally {
             measuring.remove();
         }
-        QUICK_WIDTHS.set(wrap, { metricKey, buttons, widths });
+        QUICK_WIDTHS.set(wrap, {metricKey, buttons, widths});
     }
     const rows = [];
     let currentRow = [];
     let currentWidth = 0;
     let widestRow = 0;
     function commitRow() {
-        if (!currentRow.length)
+        if (!currentRow.length) 
             return;
         rows.push(currentRow);
         widestRow = Math.max(widestRow, currentWidth);
@@ -213,7 +212,7 @@ function layoutQuickButtons(wrap) {
                 ? gap
                 : 0
         ) + buttonWidth;
-        currentRow.push({ button, width: buttonWidth });
+        currentRow.push({button, width: buttonWidth});
     });
     commitRow();
     const focused = document.activeElement;
@@ -231,7 +230,7 @@ function layoutQuickButtons(wrap) {
     wrap.style.width = `${widestRow}px`;
     wrap.replaceChildren(fragment);
     if (restoreFocus && !focused.disabled) {
-        focused.focus({ preventScroll: true });
+        focused.focus({preventScroll: true});
     }
 }
 function scheduleResponsiveLayout(force = false) {
@@ -269,7 +268,7 @@ function initializeResponsiveLayout() {
     window.addEventListener(
         "resize",
         () => scheduleResponsiveLayout(),
-        { passive: true }
+        {passive: true}
     );
     if (
         document.fonts
@@ -308,7 +307,7 @@ function updateHomeButton() {
 }
 function setInputEnabled(enabled) {
     el.input.disabled = !enabled;
-    if (!enabled)
+    if (!enabled) 
         hideSuggestions();
     updateHomeButton();
     if (enabled) {
@@ -349,9 +348,9 @@ function renderLoadNotice(type) {
 }
 function renderRetryButton() {
     el
-        .chat
-        .querySelector(".retry-btn")
-        ?.remove();
+                .chat
+                .querySelector(".retry-btn")
+                ?.remove();
     const button = document.createElement("button");
     button.type = "button";
     button.className = "retry-btn";
@@ -396,7 +395,7 @@ function createQuickButtons(labels, onClick) {
         button.className = "qbtn";
         button.type = "button";
         button.textContent = label;
-        BUTTON_ACTIONS.set(button, { label, index, flowId, onClick });
+        BUTTON_ACTIONS.set(button, {label, index, flowId, onClick});
         fragment.appendChild(button);
     });
     wrap.appendChild(fragment);
@@ -427,7 +426,7 @@ function buildIndexes(rows) {
     const unitRanges = [];
     rows.forEach(row => {
         const apt = clean(row.apt);
-        if (!apt)
+        if (!apt) 
             return;
         const aliases = clean(row.aliases)
             .split(",")
@@ -447,18 +446,18 @@ function buildIndexes(rows) {
         }
         for (const alias of aliases) {
             const match = alias.match(/^(\d+)\s*-\s*(\d+)$/);
-            if (!match)
+            if (!match) 
                 continue;
             const start = Number(match[1]);
             const end = Number(match[2]);
             if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
                 continue;
             }
-            unitRanges.push({ start, end, apt });
+            unitRanges.push({start, end, apt});
         }
         const gu = clean(row.gu);
         const dong = clean(row.dong);
-        if (!gu || !dong)
+        if (!gu || !dong) 
             return;
         if (!groups.has(gu)) {
             groups.set(gu, new Map());
@@ -476,7 +475,7 @@ function buildIndexes(rows) {
             dongMap.set(dong, sortIfNeeded([...apts]));
         }
     }
-    return { aptIndex, groups, unitRanges };
+    return {aptIndex, groups, unitRanges};
 }
 function resetData() {
     ROWS = [];
@@ -484,7 +483,7 @@ function resetData() {
     GROUPS = new Map();
     UNIT_RANGES = [];
 }
-async function loadSheetDataOnce(requestId) {
+async function loadSheetDataOnce(requestId, keepExistingOnEmpty = false) {
     const controller = new AbortController();
     activeController = controller;
     let timedOut = false;
@@ -511,7 +510,7 @@ async function loadSheetDataOnce(requestId) {
         let json;
         try {
             json = await response.json();
-        } catch {
+        } catch  {
             throw new Error("INVALID_JSON_RESPONSE");
         }
         const rows = Array.isArray(json)
@@ -531,6 +530,9 @@ async function loadSheetDataOnce(requestId) {
         const safeRows = rows.filter(
             row => row !== null && typeof row === "object" && !Array.isArray(row)
         );
+        if (keepExistingOnEmpty && ROWS.length && safeRows.length === 0) {
+            throw new Error("EMPTY_REFRESH_RESPONSE");
+        }
         const indexes = buildIndexes(safeRows);
         ROWS = safeRows;
         APT_INDEX = indexes.aptIndex;
@@ -554,7 +556,7 @@ async function loadSheetDataOnce(requestId) {
     }
 }
 async function startDataLoad() {
-    if (state.isLoading)
+    if (state.isLoading) 
         return;
     const requestId = ++state.requestId;
     state.isLoading = true;
@@ -635,14 +637,14 @@ function showApartmentInfo(row, fuzzy = false) {
 function findByName(input) {
     const key = normalize(input);
     if (!key) {
-        return { type: "none" };
+        return {type: "none"};
     }
     const exact = APT_INDEX.get(key) || [];
     if (exact.length === 1) {
-        return { type: "hit", row: exact[0] };
+        return {type: "hit", row: exact[0]};
     }
     if (exact.length > 1) {
-        return { type: "candidates", candidates: exact };
+        return {type: "candidates", candidates: exact};
     }
     const candidates = new Set();
     search
@@ -659,12 +661,12 @@ function findByName(input) {
     }
     const matches = [...candidates];
     if (matches.length === 1) {
-        return { type: "hit", row: matches[0], fuzzy: true };
+        return {type: "hit", row: matches[0], fuzzy: true};
     }
     if (matches.length > 1) {
-        return { type: "candidates", candidates: matches };
+        return {type: "candidates", candidates: matches};
     }
-    return { type: "none" };
+    return {type: "none"};
 }
 function renderCandidates(candidates) {
     const labels = candidates.map(row => {
@@ -699,17 +701,17 @@ function findAptByUnit(unitInput) {
     return null;
 }
 function handleSend() {
-    if (!state.isLoaded)
+    if (!state.isLoaded) 
         return;
-    if (state.isLoading)
+    if (state.isLoading) 
         return;
-    if (state.isComposing || el.input.disabled)
+    if (state.isComposing || el.input.disabled) 
         return;
     const msg = el
         .input
         .value
         .trim();
-    if (!msg)
+    if (!msg) 
         return;
     hideSuggestions();
     invalidateQuickButtons();
@@ -743,39 +745,39 @@ function handleSend() {
 function getSuggestions(input, index = APT_INDEX) {
     const value = clean(input);
     const key = normalize(value);
-    if (!key || /^\d+\s*호?$/.test(value))
+    if (!key || /^\d+\s*호?$/.test(value)) 
         return [];
     const limit = CONFIG.MAX_SUGGESTIONS;
     const result = new Set();
     const partial = new Set();
     for (const row of index.get(key) || []) {
         result.add(row);
-        if (result.size >= limit)
+        if (result.size >= limit) 
             return [...result];
-    }
+        }
     for (const [name, rows] of index) {
-        if (name === key)
+        if (name === key) 
             continue;
         if (name.startsWith(key)) {
             for (const row of rows) {
                 result.add(row);
-                if (result.size >= limit)
+                if (result.size >= limit) 
                     return [...result];
-            }
-        } else if (partial.size < limit && name.includes(key)) {
+                }
+            } else if (partial.size < limit && name.includes(key)) {
             for (const row of rows) {
-                if (!result.has(row))
+                if (!result.has(row)) 
                     partial.add(row);
-                if (partial.size >= limit)
+                if (partial.size >= limit) 
                     break;
+                }
             }
-        }
     }
     for (const row of partial) {
         result.add(row);
-        if (result.size >= limit)
+        if (result.size >= limit) 
             break;
-    }
+        }
     return [...result];
 }
 function hideSuggestions() {
@@ -804,18 +806,18 @@ function scheduleSuggestions() {
         hideSuggestions();
         return;
     }
-    if (suggestionFrame !== null)
+    if (suggestionFrame !== null) 
         return;
     suggestionFrame = requestAnimationFrame(() => {
         suggestionFrame = null;
-        if (!state.isLoaded || state.isLoading || el.input.disabled || document.activeElement !== el.input)
+        if (!state.isLoaded || state.isLoading || el.input.disabled || document.activeElement !== el.input) 
             return;
         renderSuggestions();
     });
 }
 function renderSuggestions() {
     const key = normalize(el.input.value);
-    if (suggestionKey === key && !el.suggestions.hidden)
+    if (suggestionKey === key && !el.suggestions.hidden) 
         return;
     const rows = getSuggestions(el.input.value);
     if (!rows.length) {
@@ -865,7 +867,7 @@ function renderSuggestions() {
         .removeAttribute("aria-activedescendant");
 }
 function moveSuggestion(direction) {
-    if (el.suggestions.hidden || !suggestedRows.length)
+    if (el.suggestions.hidden || !suggestedRows.length) 
         return false;
     const count = suggestedRows.length;
     activeSuggestion = activeSuggestion < 0
@@ -885,14 +887,14 @@ function moveSuggestion(direction) {
     el
         .input
         .setAttribute("aria-activedescendant", active.id);
-    active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    active.scrollIntoView({block: "nearest", inline: "nearest"});
     return true;
 }
 function selectSuggestion(index) {
-    if (!state.isLoaded || state.isLoading || el.input.disabled)
+    if (!state.isLoaded || state.isLoading || el.input.disabled) 
         return;
     const row = suggestedRows[index];
-    if (!row || suggestionKey !== normalize(el.input.value))
+    if (!row || suggestionKey !== normalize(el.input.value)) 
         return;
     el
         .input
@@ -908,7 +910,7 @@ function selectSuggestion(index) {
     showApartmentInfo(row);
 }
 function startGuided() {
-    if (!state.isLoaded)
+    if (!state.isLoaded) 
         return;
     state.selectedGu = null;
     state.selectedDong = null;
@@ -959,7 +961,7 @@ function pickApt(apt) {
 function renderHome() {
     addSys(
         "원하는 방식으로 조회하세요.\n\n• 선택해서 찾기: 구 → 동 → 아파트\n• 입력창에 아파트명(또는 별칭) 입력\n• 하이투모로 호수만 " +
-        "입력 Ex) 705호 → 705\n\n정보 등록은 관리자 인증 후 이용할 수 있습니다.",
+                "입력 Ex) 705호 → 705\n\n정보 등록은 관리자 인증 후 이용할 수 있습니다.",
         createQuickButtons([
             "선택해서 찾기", "정보 등록"
         ], (label, index) => {
@@ -1086,7 +1088,7 @@ function addAdminField(parent, labelText, options = {}) {
         control,
         setSuggestions(values) {
             const list = wrapper.querySelector("datalist");
-            if (!list)
+            if (!list) 
                 return;
             list.replaceChildren();
             values.forEach(value => {
@@ -1112,7 +1114,7 @@ function adminSessionIsValid() {
     return Boolean(ADMIN_SESSION_TOKEN && Date.now() < ADMIN_SESSION_EXPIRES_AT);
 }
 function returnToHomeFromAdmin() {
-    if (adminSaveInProgress)
+    if (adminSaveInProgress) 
         return;
     ADMIN_SESSION_TOKEN = null;
     ADMIN_SESSION_EXPIRES_AT = 0;
@@ -1124,17 +1126,17 @@ function returnToHomeFromAdmin() {
     hideSuggestions();
     invalidateQuickButtons();
     clearChat();
-    if (state.isLoaded && !state.isLoading)
+    if (state.isLoaded && !state.isLoading) 
         renderHome();
     setInputEnabled(state.isLoaded && !state.isLoading);
 }
 function handleHome() {
-    if (!state.isLoaded || state.isLoading || adminSaveInProgress)
+    if (!state.isLoaded || state.isLoading || adminSaveInProgress) 
         return;
     const editor = el
         .chat
         .querySelector('.admin-panel[data-editing="true"]');
-    if (editor && !window.confirm("저장하지 않은 입력 내용이 사라질 수 있어요. 홈으로 돌아갈까요?"))
+    if (editor && !window.confirm("저장하지 않은 입력 내용이 사라질 수 있어요. 홈으로 돌아갈까요?")) 
         return;
     returnToHomeFromAdmin();
 }
@@ -1169,7 +1171,7 @@ function renderAdminAuth(message = "") {
     }
     form.addEventListener("submit", async event => {
         event.preventDefault();
-        if (submit.disabled)
+        if (submit.disabled) 
             return;
         const code = codeField
             .control
@@ -1185,14 +1187,14 @@ function renderAdminAuth(message = "") {
         submit.disabled = true;
         submit.textContent = "인증 중...";
         try {
-            const result = await adminApiRequest({ action: "auth", code });
-            if (!panel.isConnected)
+            const result = await adminApiRequest({action: "auth", code});
+            if (!panel.isConnected) 
                 return;
             ADMIN_SESSION_TOKEN = result.token;
             ADMIN_SESSION_EXPIRES_AT = Date.now() + (Number(result.expiresIn) || 600) * 1000;
             renderAdminMenu("관리자 인증이 완료되었습니다.");
         } catch (error) {
-            if (!panel.isConnected)
+            if (!panel.isConnected) 
                 return;
             const messages = {
                 INVALID_ADMIN_CODE: "관리자 코드가 올바르지 않습니다.",
@@ -1214,7 +1216,7 @@ function renderAdminAuth(message = "") {
     setAdminView(panel);
     codeField
         .control
-        .focus({ preventScroll: true });
+        .focus({preventScroll: true});
 }
 async function adminApiRequest(payload) {
     const controller = new AbortController();
@@ -1233,7 +1235,7 @@ async function adminApiRequest(payload) {
         let result;
         try {
             result = await response.json();
-        } catch {
+        } catch  {
             throw new Error("API_NOT_JSON");
         }
         if (!response.ok) {
@@ -1284,11 +1286,18 @@ function renderAdminMenu(message = "") {
         createAdminElement("span", "admin-menu-btn__description", "아파트명 또는 별칭으로 검색해 등록된 내용을 수정합니다.")
     );
     editButton.addEventListener("click", renderAdminEditSearch);
+    const browseButton = createAdminElement("button", "admin-menu-btn");
+    browseButton.type = "button";
+    browseButton.append(
+        createAdminElement("span", "admin-menu-btn__title", "전체 데이터 조회"),
+        createAdminElement("span", "admin-menu-btn__description", "구·동별 등록 현황과 저장된 정보를 확인합니다.")
+    );
+    browseButton.addEventListener("click", () => renderAdminDataBrowse());
     const actions = createAdminElement("div", "admin-actions");
     actions.appendChild(
         createAdminButton("관리자 종료", "secondary", returnToHomeFromAdmin)
     );
-    panel.append(createButton, editButton, actions);
+    panel.append(createButton, editButton, browseButton, actions);
     if (message) {
         addAdminMessage(panel, message, "success");
     }
@@ -1318,7 +1327,7 @@ function hasDuplicateAdminRecord(record, excludedRow = null) {
     });
 }
 function renderAdminCreateForm() {
-    if (!requireAdminSession())
+    if (!requireAdminSession()) 
         return;
     const panel = createAdminPanel(
         "신규 정보 등록",
@@ -1376,9 +1385,9 @@ function renderAdminCreateForm() {
     panel.appendChild(form);
     form.addEventListener("submit", event => {
         event.preventDefault();
-        if (!form.reportValidity())
+        if (!form.reportValidity()) 
             return;
-        if (!requireAdminSession())
+        if (!requireAdminSession()) 
             return;
         if (!infoField.control.value.trim()) {
             addAdminMessage(panel, "상세 정보를 입력해 주세요.");
@@ -1419,7 +1428,7 @@ function renderAdminCreateForm() {
     setAdminView(panel);
 }
 function renderAdminEditSearch() {
-    if (!requireAdminSession())
+    if (!requireAdminSession()) 
         return;
     const panel = createAdminPanel("기존 정보 수정", "수정할 아파트명 또는 별칭을 입력하세요.");
     const form = createAdminElement("form", "admin-form");
@@ -1437,7 +1446,7 @@ function renderAdminEditSearch() {
     panel.appendChild(form);
     form.addEventListener("submit", event => {
         event.preventDefault();
-        if (!form.reportValidity())
+        if (!form.reportValidity()) 
             return;
         const query = searchField
             .control
@@ -1457,10 +1466,10 @@ function renderAdminEditSearch() {
     setAdminView(panel);
     searchField
         .control
-        .focus({ preventScroll: true });
+        .focus({preventScroll: true});
 }
 function renderAdminEditCandidates(candidates) {
-    if (!requireAdminSession())
+    if (!requireAdminSession()) 
         return;
     const panel = createAdminPanel("수정 대상 선택", "검색 결과가 여러 개입니다. 수정할 항목을 선택하세요.");
     candidates.forEach(row => {
@@ -1492,8 +1501,12 @@ function renderAdminEditCandidates(candidates) {
     panel.appendChild(actions);
     setAdminView(panel);
 }
-function renderAdminEditForm(row) {
-    if (!requireAdminSession())
+function renderAdminEditForm(
+    row,
+    onBack = renderAdminEditSearch,
+    backLabel = "검색으로 돌아가기"
+) {
+    if (!requireAdminSession()) 
         return;
     const original = {
         _rowNumber: row._rowNumber ?? null,
@@ -1555,19 +1568,15 @@ function renderAdminEditForm(row) {
     const actions = createAdminElement("div", "admin-actions");
     const submit = createAdminButton("수정 내용 확인하기", "primary");
     submit.type = "submit";
-    const cancel = createAdminButton(
-        "검색으로 돌아가기",
-        "secondary",
-        renderAdminEditSearch
-    );
+    const cancel = createAdminButton(backLabel, "secondary", onBack);
     actions.append(submit, cancel);
     form.appendChild(actions);
     panel.appendChild(form);
     form.addEventListener("submit", event => {
         event.preventDefault();
-        if (!form.reportValidity())
+        if (!form.reportValidity()) 
             return;
-        if (!requireAdminSession())
+        if (!requireAdminSession()) 
             return;
         if (!detailsField.control.value.trim()) {
             addAdminMessage(panel, "상세 정보를 입력해 주세요.");
@@ -1628,7 +1637,7 @@ function getAdminRecordFields(record) {
     ];
 }
 function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
-    if (!requireAdminSession())
+    if (!requireAdminSession()) 
         return;
     const isUpdate = draft.type === "update";
     const panel = createAdminPanel(
@@ -1645,7 +1654,7 @@ function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
         getAdminRecordFields(draft.record).forEach(([label, key]) => {
             const before = String(draft.original[key] ?? "");
             const after = String(draft.record[key] ?? "");
-            if (before === after)
+            if (before === after) 
                 return;
             changedCount += 1;
             const diff = createAdminElement("div", "admin-diff");
@@ -1684,7 +1693,7 @@ function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
         "primary"
     );
     const edit = createAdminButton("내용 수정하기", "secondary", () => {
-        if (!requireAdminSession())
+        if (!requireAdminSession()) 
             return;
         returnToForm();
     });
@@ -1696,9 +1705,9 @@ function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
         save.disabled = !hasChanges;
     }
     save.addEventListener("click", async () => {
-        if (!requireAdminSession())
+        if (!requireAdminSession()) 
             return;
-        if (save.disabled || adminSaveInProgress)
+        if (save.disabled || adminSaveInProgress) 
             return;
         adminSaveInProgress = true;
         updateHomeButton();
@@ -1760,7 +1769,7 @@ function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
     setAdminView(panel);
 }
 function originalRowMatches(row, original) {
-    if (!row || !original)
+    if (!row || !original) 
         return false;
     if (original._rowNumber !== null && original._rowNumber !== undefined && row._rowNumber !== undefined) {
         return Number(row._rowNumber) === Number(original._rowNumber);
@@ -1798,15 +1807,335 @@ function applyAdminSavedRow(savedRow, action, original = null) {
     GROUPS = indexes.groups;
     UNIT_RANGES = indexes.unitRanges;
 }
+function buildAdminDataEntries(rows) {
+    return rows
+        .map((row, index) => ({
+            row,
+            index,
+            gu: clean(row.gu),
+            dong: clean(row.dong),
+            apt: clean(row.apt),
+            nameKey: normalize(row.apt),
+            aliasKey: normalize(row.aliases)
+        }))
+        .sort(
+            (a, b) => COLLATOR.compare(a.gu, b.gu) || COLLATOR.compare(a.dong, b.dong) || COLLATOR.compare(a.apt, b.apt) || a.index - b.index
+        );
+}
+function getAdminBrowseEntries(entries, view) {
+    const query = normalize(view.query);
+    return entries.filter(
+        item => (view.gu === null || item.gu === view.gu) && (view.dong === null || item.dong === view.dong) && (!query || item.nameKey.includes(query) || item.aliasKey.includes(query))
+    );
+}
+function makeAdminBrowseSelect(labelText) {
+    const wrapper = createAdminElement("label", "admin-data-filter");
+    wrapper.appendChild(
+        createAdminElement("span", "admin-field__label", labelText)
+    );
+    const select = createAdminElement("select", "admin-data-select");
+    wrapper.appendChild(select);
+    return {wrapper, select};
+}
+function setAdminBrowseOptions(select, values, current, allLabel) {
+    const all = createAdminElement("option", "", allLabel);
+    all.value = "all";
+    const options = document.createDocumentFragment();
+    options.appendChild(all);
+    for (const value of values) {
+        const option = createAdminElement("option", "", value || "(미입력)");
+        option.value = "v:" + value;
+        options.appendChild(option);
+    }
+    select.replaceChildren(options);
+    const valid = current !== null && values.includes(current)
+        ? current
+        : null;
+    select.value = valid === null
+        ? "all"
+        : "v:" + valid;
+    return valid;
+}
+function adminBrowseSelectValue(select) {
+    return select.value === "all"
+        ? null
+        : select
+            .value
+            .slice(2);
+}
+function makeAdminDataMetric(label, value) {
+    const metric = createAdminElement("div", "admin-data-metric");
+    metric.append(
+        createAdminElement("span", "admin-data-metric__label", label),
+        createAdminElement("strong", "admin-data-metric__value", String(value))
+    );
+    return metric;
+}
+function renderAdminDataBrowse(previous = {}, notice = null) {
+    if (!requireAdminSession() || state.isLoading || adminSaveInProgress) 
+        return;
+    const view = {
+        query: previous.query || "",
+        gu: previous.gu ?? null,
+        dong: previous.dong ?? null,
+        limit: Math.max(CONFIG.ADMIN_DATA_PAGE_SIZE, previous.limit || 0)
+    };
+    const entries = buildAdminDataEntries(ROWS);
+    const panel = createAdminPanel(
+        "전체 데이터 조회",
+        "현재 불러온 데이터입니다. 최신 시트 내용은 새로고침으로 확인하세요."
+    );
+    const metrics = createAdminElement("div", "admin-data-metrics");
+    const gus = sortIfNeeded(uniq(entries.map(item => item.gu)));
+    const dongKeys = new Set(
+        entries.filter(item => item.gu && item.dong).map(item => JSON.stringify([item.gu, item.dong]))
+    );
+    metrics.append(
+        makeAdminDataMetric("전체 행", entries.length),
+        makeAdminDataMetric("구", gus.filter(Boolean).length),
+        makeAdminDataMetric("동", dongKeys.size)
+    );
+    const toolbar = createAdminElement("div", "admin-data-toolbar");
+    const refresh = createAdminButton("새로고침", "secondary");
+    const back = createAdminButton("관리 메뉴", "secondary", () => {
+        if (!state.isLoading && requireAdminSession()) 
+            renderAdminMenu();
+        }
+    );
+    toolbar.append(refresh, back);
+    const status = createAdminElement("div", "admin-message");
+    status.setAttribute("role", "status");
+    if (notice) {
+        status.className = "admin-message admin-message--" + notice.type;
+        status.textContent = notice.text;
+    }
+    const search = createAdminElement("input", "admin-input admin-data-search");
+    search.type = "search";
+    search.placeholder = "아파트명 또는 별칭 검색";
+    search.setAttribute("aria-label", "아파트명 또는 별칭 검색");
+    search.autocomplete = "off";
+    search.value = view.query;
+    const filters = createAdminElement("div", "admin-data-filters");
+    const guField = makeAdminBrowseSelect("구");
+    const dongField = makeAdminBrowseSelect("동");
+    filters.append(guField.wrapper, dongField.wrapper);
+    view.gu = setAdminBrowseOptions(guField.select, gus, view.gu, "전체 구");
+    function updateDongOptions() {
+        const values = sortIfNeeded(
+            uniq(entries.filter(item => view.gu === null || item.gu === view.gu).map(item => item.dong))
+        );
+        view.dong = setAdminBrowseOptions(dongField.select, values, view.dong, "전체 동");
+    }
+    updateDongOptions();
+    const count = createAdminElement("p", "admin-data-count");
+    count.setAttribute("aria-live", "polite");
+    const list = createAdminElement("div", "admin-data-list");
+    const more = createAdminButton("더 보기", "secondary");
+    more
+        .classList
+        .add("admin-data-more");
+    panel.append(metrics, toolbar, status, search, filters, count, list, more);
+    let visibleEntries = [];
+    let renderedCount = 0;
+    let lastGroup = null;
+    function appendPage() {
+        const end = Math.min(view.limit, visibleEntries.length);
+        const fragment = document.createDocumentFragment();
+        for (let i = renderedCount; i < end; i++) {
+            const item = visibleEntries[i];
+            const groupKey = JSON.stringify([item.gu, item.dong]);
+            if (groupKey !== lastGroup) {
+                fragment.appendChild(
+                    createAdminElement("h3", "admin-data-group", (item.gu || "(구 미입력)") + " · " + (
+                        item.dong || "(동 미입력)"
+                    ))
+                );
+                lastGroup = groupKey;
+            }
+            const button = createAdminElement("button", "admin-menu-btn admin-data-row");
+            button.type = "button";
+            button.dataset.adminDataIndex = String(i);
+            button.appendChild(
+                createAdminElement("span", "admin-menu-btn__title", item.apt || "(이름 미입력)")
+            );
+            const rowNumber = item.row._rowNumber;
+            if (rowNumber !== undefined && rowNumber !== null && String(rowNumber) !== "") {
+                button.appendChild(
+                    createAdminElement("span", "admin-menu-btn__description", "시트 " + rowNumber + "행")
+                );
+            }
+            fragment.appendChild(button);
+        }
+        list.appendChild(fragment);
+        renderedCount = end;
+        count.textContent = "검색 결과 " + visibleEntries.length + "개 · " +
+                renderedCount + "개 표시";
+        more.hidden = renderedCount >= visibleEntries.length;
+        if (!more.hidden) 
+            more.textContent = "더 보기 (" + (
+                visibleEntries.length - renderedCount
+            ) + "개 남음)";
+        }
+    function applyFilters(reset = true) {
+        if (reset) 
+            view.limit = CONFIG.ADMIN_DATA_PAGE_SIZE;
+        visibleEntries = getAdminBrowseEntries(entries, view);
+        renderedCount = 0;
+        lastGroup = null;
+        list.replaceChildren();
+        if (!visibleEntries.length) {
+            list.appendChild(
+                createAdminElement("p", "admin-data-empty", "조건에 맞는 데이터가 없습니다.")
+            );
+        }
+        appendPage();
+    }
+    let inputFrame = null;
+    search.addEventListener("input", () => {
+        view.query = search.value;
+        if (inputFrame !== null) 
+            return;
+        inputFrame = requestAnimationFrame(() => {
+            inputFrame = null;
+            if (panel.isConnected && !state.isLoading) 
+                applyFilters();
+            }
+        );
+    });
+    guField
+        .select
+        .addEventListener("change", () => {
+            view.gu = adminBrowseSelectValue(guField.select);
+            view.dong = null;
+            updateDongOptions();
+            applyFilters();
+        });
+    dongField
+        .select
+        .addEventListener("change", () => {
+            view.dong = adminBrowseSelectValue(dongField.select);
+            applyFilters();
+        });
+    more.addEventListener("click", () => {
+        if (!requireAdminSession() || state.isLoading) 
+            return;
+        view.limit += CONFIG.ADMIN_DATA_PAGE_SIZE;
+        appendPage();
+    });
+    list.addEventListener("click", event => {
+        const button = event.target.closest
+            ?.("[data-admin-data-index]");
+        if (!button || !list.contains(button) || button.disabled || state.isLoading) 
+            return;
+        if (!requireAdminSession()) 
+            return;
+        const selected = visibleEntries[Number(button.dataset.adminDataIndex)];
+        if (selected) 
+            renderAdminDataDetail(selected.row, view);
+        }
+    );
+    refresh.addEventListener("click", async () => {
+        if (state.isLoading || adminSaveInProgress || !requireAdminSession()) 
+            return;
+        const lastConnection = state.connection;
+        const requestId = ++state.requestId;
+        state.isLoading = true;
+        updateHomeButton();
+        setConnectionStatus("loading");
+        panel
+            .querySelectorAll("button, input, select")
+            .forEach(control => {
+                control.disabled = true;
+            });
+        status.className = "admin-message admin-message--info";
+        status.textContent = "최신 데이터를 불러오는 중...";
+        let result;
+        let success = false;
+        try {
+            success = await loadSheetDataOnce(requestId, true);
+            if (!success) 
+                throw new Error("LOAD_NOT_COMPLETED");
+            result = {
+                type: "success",
+                text: "최신 데이터로 갱신했습니다."
+            };
+        } catch (error) {
+            console.error("[APT PASS] 관리자 데이터 갱신 실패:", error.name, error.message);
+            result = {
+                type: "error",
+                text: error.message === "EMPTY_REFRESH_RESPONSE"
+                    ? "시트가 비어 있거나 응답에 문제가 있습니다. 이전 데이터를 유지합니다. 시트를 확인해 주세요."
+                    : "최신 데이터를 불러오지 못했습니다. 이전 데이터를 유지합니다. 다시 시도해 주세요."
+            };
+        } finally {
+            if (requestId === state.requestId) {
+                state.isLoading = false;
+                setConnectionStatus(
+                    success
+                        ? "success"
+                        : lastConnection
+                );
+                updateHomeButton();
+            }
+        }
+        if (requestId === state.requestId && panel.isConnected && requireAdminSession()) {
+            renderAdminDataBrowse(view, result);
+        }
+    });
+    applyFilters(false);
+    setAdminView(panel);
+    if (scrollFrame !== null) {
+        cancelAnimationFrame(scrollFrame);
+        scrollFrame = null;
+    }
+    el.chat.scrollTop = 0;
+}
+function renderAdminDataDetail(row, view) {
+    if (!requireAdminSession() || state.isLoading || adminSaveInProgress) 
+        return;
+    if (!ROWS.includes(row)) {
+        renderAdminDataBrowse(view, {
+            type: "info",
+            text: "데이터가 변경되었습니다. 목록에서 다시 선택하세요."
+        });
+        return;
+    }
+    const rowNumber = row._rowNumber;
+    const panel = createAdminPanel(
+        "저장된 정보",
+        rowNumber == null
+            ? "현재 저장된 데이터"
+            : "Google Sheets · " + rowNumber + "행"
+    );
+    for (const [label, key] of getAdminRecordFields(row)) {
+        const value = key === "info"
+            ? (row.info ?? row.txt ?? "")
+            : row[key];
+        appendAdminPreview(panel, label, value);
+    }
+    const actions = createAdminElement("div", "admin-actions");
+    actions.append(createAdminButton(
+        "정보 수정",
+        "primary",
+        () => renderAdminEditForm(row, () => renderAdminDataDetail(row, view), "상세 정보로 돌아가기")
+    ), createAdminButton("목록으로 돌아가기", "secondary", () => renderAdminDataBrowse(view)));
+    panel.appendChild(actions);
+    setAdminView(panel);
+    if (scrollFrame !== null) {
+        cancelAnimationFrame(scrollFrame);
+        scrollFrame = null;
+    }
+    el.chat.scrollTop = 0;
+}
 function handleChatClick(event) {
     const button = event.target.closest
         ?.("button");
-    if (!button || button.disabled)
+    if (!button || button.disabled) 
         return;
-    if (!el.chat.contains(button))
+    if (!el.chat.contains(button)) 
         return;
     if (button.classList.contains("retry-btn")) {
-        if (state.isLoading)
+        if (state.isLoading) 
             return;
         button.disabled = true;
         startDataLoad();
@@ -1815,14 +2144,14 @@ function handleChatClick(event) {
     if (!button.classList.contains("qbtn")) {
         return;
     }
-    if (!state.isLoaded)
+    if (!state.isLoaded) 
         return;
-    if (state.isLoading)
+    if (state.isLoading) 
         return;
     const action = BUTTON_ACTIONS.get(button);
-    if (!action)
+    if (!action) 
         return;
-    if (action.flowId !== state.flowId)
+    if (action.flowId !== state.flowId) 
         return;
     invalidateQuickButtons();
     hideSuggestions();
@@ -1863,9 +2192,9 @@ function bindEvents() {
         if (
             !event.target.closest
                 ?.(".composer")
-        )
+        ) 
             hideSuggestions();
-    }
+        }
     );
     el
         .input
@@ -1884,7 +2213,7 @@ function bindEvents() {
     el
         .input
         .addEventListener("keydown", event => {
-            if (event.isComposing || state.isComposing || event.keyCode === 229)
+            if (event.isComposing || state.isComposing || event.keyCode === 229) 
                 return;
             if (event.key === "Escape" || event.key === "Tab") {
                 hideSuggestions();
@@ -1895,11 +2224,11 @@ function bindEvents() {
                     event.key === "ArrowDown"
                         ? 1
                         : -1
-                ))
+                )) 
                     event.preventDefault();
                 return;
             }
-            if (event.key !== "Enter")
+            if (event.key !== "Enter") 
                 return;
             event.preventDefault();
             if (activeSuggestion >= 0 && !el.suggestions.hidden && suggestionKey === normalize(el.input.value)) {
@@ -1917,7 +2246,7 @@ function bindEvents() {
     });
 }
 function boot() {
-    if (!initializeDOM())
+    if (!initializeDOM()) 
         return;
     console.info(`[APT PASS] V${CONFIG.VERSION} 초기화`);
     bindEvents();
@@ -1925,7 +2254,7 @@ function boot() {
     startDataLoad();
 }
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot, { once: true });
+    document.addEventListener("DOMContentLoaded", boot, {once: true});
 } else {
     boot();
 }
