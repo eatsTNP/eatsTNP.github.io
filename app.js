@@ -1,7 +1,7 @@
 // APT PASS V1.8.1 — compact deployment code; readable full source included.
 "use strict";
 const SHEET_API = "https://script.google.com/macros/s/AKfycbw_AfAAhUooWjVX0Jyne0B9M9_PdUHvg8UeKMN" +
-        "R05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/exec";
+    "R05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/exec";
 const CONFIG = Object.freeze({
     VERSION: "1.8.1",
     ENABLE_CACHE_BUST: true,
@@ -132,13 +132,13 @@ function getAvailableButtonWidth(bubble) {
     return Math.max(1, Math.floor(innerWidth));
 }
 function layoutQuickButtons(wrap) {
-    if (!wrap.isConnected) 
+    if (!wrap.isConnected)
         return;
     const bubble = wrap.closest(".bubble");
-    if (!bubble) 
+    if (!bubble)
         return;
     const buttons = Array.from(wrap.querySelectorAll(".qbtn"));
-    if (!buttons.length) 
+    if (!buttons.length)
         return;
     const availableWidth = getAvailableButtonWidth(bubble);
     const gap = px(getComputedStyle(wrap).columnGap);
@@ -184,14 +184,14 @@ function layoutQuickButtons(wrap) {
         } finally {
             measuring.remove();
         }
-        QUICK_WIDTHS.set(wrap, {metricKey, buttons, widths});
+        QUICK_WIDTHS.set(wrap, { metricKey, buttons, widths });
     }
     const rows = [];
     let currentRow = [];
     let currentWidth = 0;
     let widestRow = 0;
     function commitRow() {
-        if (!currentRow.length) 
+        if (!currentRow.length)
             return;
         rows.push(currentRow);
         widestRow = Math.max(widestRow, currentWidth);
@@ -213,7 +213,7 @@ function layoutQuickButtons(wrap) {
                 ? gap
                 : 0
         ) + buttonWidth;
-        currentRow.push({button, width: buttonWidth});
+        currentRow.push({ button, width: buttonWidth });
     });
     commitRow();
     const focused = document.activeElement;
@@ -231,7 +231,7 @@ function layoutQuickButtons(wrap) {
     wrap.style.width = `${widestRow}px`;
     wrap.replaceChildren(fragment);
     if (restoreFocus && !focused.disabled) {
-        focused.focus({preventScroll: true});
+        focused.focus({ preventScroll: true });
     }
 }
 function scheduleResponsiveLayout(force = false) {
@@ -269,7 +269,7 @@ function initializeResponsiveLayout() {
     window.addEventListener(
         "resize",
         () => scheduleResponsiveLayout(),
-        {passive: true}
+        { passive: true }
     );
     if (
         document.fonts
@@ -308,7 +308,7 @@ function updateHomeButton() {
 }
 function setInputEnabled(enabled) {
     el.input.disabled = !enabled;
-    if (!enabled) 
+    if (!enabled)
         hideSuggestions();
     updateHomeButton();
     if (enabled) {
@@ -349,9 +349,9 @@ function renderLoadNotice(type) {
 }
 function renderRetryButton() {
     el
-                .chat
-                .querySelector(".retry-btn")
-                ?.remove();
+        .chat
+        .querySelector(".retry-btn")
+        ?.remove();
     const button = document.createElement("button");
     button.type = "button";
     button.className = "retry-btn";
@@ -396,7 +396,7 @@ function createQuickButtons(labels, onClick) {
         button.className = "qbtn";
         button.type = "button";
         button.textContent = label;
-        BUTTON_ACTIONS.set(button, {label, index, flowId, onClick});
+        BUTTON_ACTIONS.set(button, { label, index, flowId, onClick });
         fragment.appendChild(button);
     });
     wrap.appendChild(fragment);
@@ -427,7 +427,7 @@ function buildIndexes(rows) {
     const unitRanges = [];
     rows.forEach(row => {
         const apt = clean(row.apt);
-        if (!apt) 
+        if (!apt)
             return;
         const aliases = clean(row.aliases)
             .split(",")
@@ -447,18 +447,18 @@ function buildIndexes(rows) {
         }
         for (const alias of aliases) {
             const match = alias.match(/^(\d+)\s*-\s*(\d+)$/);
-            if (!match) 
+            if (!match)
                 continue;
             const start = Number(match[1]);
             const end = Number(match[2]);
             if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
                 continue;
             }
-            unitRanges.push({start, end, apt});
+            unitRanges.push({ start, end, apt });
         }
         const gu = clean(row.gu);
         const dong = clean(row.dong);
-        if (!gu || !dong) 
+        if (!gu || !dong)
             return;
         if (!groups.has(gu)) {
             groups.set(gu, new Map());
@@ -476,7 +476,7 @@ function buildIndexes(rows) {
             dongMap.set(dong, sortIfNeeded([...apts]));
         }
     }
-    return {aptIndex, groups, unitRanges};
+    return { aptIndex, groups, unitRanges };
 }
 function resetData() {
     ROWS = [];
@@ -511,7 +511,7 @@ async function loadSheetDataOnce(requestId) {
         let json;
         try {
             json = await response.json();
-        } catch  {
+        } catch {
             throw new Error("INVALID_JSON_RESPONSE");
         }
         const rows = Array.isArray(json)
@@ -554,7 +554,7 @@ async function loadSheetDataOnce(requestId) {
     }
 }
 async function startDataLoad() {
-    if (state.isLoading) 
+    if (state.isLoading)
         return;
     const requestId = ++state.requestId;
     state.isLoading = true;
@@ -635,14 +635,14 @@ function showApartmentInfo(row, fuzzy = false) {
 function findByName(input) {
     const key = normalize(input);
     if (!key) {
-        return {type: "none"};
+        return { type: "none" };
     }
     const exact = APT_INDEX.get(key) || [];
     if (exact.length === 1) {
-        return {type: "hit", row: exact[0]};
+        return { type: "hit", row: exact[0] };
     }
     if (exact.length > 1) {
-        return {type: "candidates", candidates: exact};
+        return { type: "candidates", candidates: exact };
     }
     const candidates = new Set();
     search
@@ -659,12 +659,12 @@ function findByName(input) {
     }
     const matches = [...candidates];
     if (matches.length === 1) {
-        return {type: "hit", row: matches[0], fuzzy: true};
+        return { type: "hit", row: matches[0], fuzzy: true };
     }
     if (matches.length > 1) {
-        return {type: "candidates", candidates: matches};
+        return { type: "candidates", candidates: matches };
     }
-    return {type: "none"};
+    return { type: "none" };
 }
 function renderCandidates(candidates) {
     const labels = candidates.map(row => {
@@ -699,17 +699,17 @@ function findAptByUnit(unitInput) {
     return null;
 }
 function handleSend() {
-    if (!state.isLoaded) 
+    if (!state.isLoaded)
         return;
-    if (state.isLoading) 
+    if (state.isLoading)
         return;
-    if (state.isComposing || el.input.disabled) 
+    if (state.isComposing || el.input.disabled)
         return;
     const msg = el
         .input
         .value
         .trim();
-    if (!msg) 
+    if (!msg)
         return;
     hideSuggestions();
     invalidateQuickButtons();
@@ -743,39 +743,39 @@ function handleSend() {
 function getSuggestions(input, index = APT_INDEX) {
     const value = clean(input);
     const key = normalize(value);
-    if (!key || /^\d+\s*호?$/.test(value)) 
+    if (!key || /^\d+\s*호?$/.test(value))
         return [];
     const limit = CONFIG.MAX_SUGGESTIONS;
     const result = new Set();
     const partial = new Set();
     for (const row of index.get(key) || []) {
         result.add(row);
-        if (result.size >= limit) 
+        if (result.size >= limit)
             return [...result];
-        }
+    }
     for (const [name, rows] of index) {
-        if (name === key) 
+        if (name === key)
             continue;
         if (name.startsWith(key)) {
             for (const row of rows) {
                 result.add(row);
-                if (result.size >= limit) 
+                if (result.size >= limit)
                     return [...result];
-                }
-            } else if (partial.size < limit && name.includes(key)) {
-            for (const row of rows) {
-                if (!result.has(row)) 
-                    partial.add(row);
-                if (partial.size >= limit) 
-                    break;
-                }
             }
+        } else if (partial.size < limit && name.includes(key)) {
+            for (const row of rows) {
+                if (!result.has(row))
+                    partial.add(row);
+                if (partial.size >= limit)
+                    break;
+            }
+        }
     }
     for (const row of partial) {
         result.add(row);
-        if (result.size >= limit) 
+        if (result.size >= limit)
             break;
-        }
+    }
     return [...result];
 }
 function hideSuggestions() {
@@ -804,18 +804,18 @@ function scheduleSuggestions() {
         hideSuggestions();
         return;
     }
-    if (suggestionFrame !== null) 
+    if (suggestionFrame !== null)
         return;
     suggestionFrame = requestAnimationFrame(() => {
         suggestionFrame = null;
-        if (!state.isLoaded || state.isLoading || el.input.disabled || document.activeElement !== el.input) 
+        if (!state.isLoaded || state.isLoading || el.input.disabled || document.activeElement !== el.input)
             return;
         renderSuggestions();
     });
 }
 function renderSuggestions() {
     const key = normalize(el.input.value);
-    if (suggestionKey === key && !el.suggestions.hidden) 
+    if (suggestionKey === key && !el.suggestions.hidden)
         return;
     const rows = getSuggestions(el.input.value);
     if (!rows.length) {
@@ -865,7 +865,7 @@ function renderSuggestions() {
         .removeAttribute("aria-activedescendant");
 }
 function moveSuggestion(direction) {
-    if (el.suggestions.hidden || !suggestedRows.length) 
+    if (el.suggestions.hidden || !suggestedRows.length)
         return false;
     const count = suggestedRows.length;
     activeSuggestion = activeSuggestion < 0
@@ -885,14 +885,14 @@ function moveSuggestion(direction) {
     el
         .input
         .setAttribute("aria-activedescendant", active.id);
-    active.scrollIntoView({block: "nearest", inline: "nearest"});
+    active.scrollIntoView({ block: "nearest", inline: "nearest" });
     return true;
 }
 function selectSuggestion(index) {
-    if (!state.isLoaded || state.isLoading || el.input.disabled) 
+    if (!state.isLoaded || state.isLoading || el.input.disabled)
         return;
     const row = suggestedRows[index];
-    if (!row || suggestionKey !== normalize(el.input.value)) 
+    if (!row || suggestionKey !== normalize(el.input.value))
         return;
     el
         .input
@@ -908,7 +908,7 @@ function selectSuggestion(index) {
     showApartmentInfo(row);
 }
 function startGuided() {
-    if (!state.isLoaded) 
+    if (!state.isLoaded)
         return;
     state.selectedGu = null;
     state.selectedDong = null;
@@ -959,7 +959,7 @@ function pickApt(apt) {
 function renderHome() {
     addSys(
         "원하는 방식으로 조회하세요.\n\n• 선택해서 찾기: 구 → 동 → 아파트\n• 입력창에 아파트명(또는 별칭) 입력\n• 하이투모로 호수만 " +
-                "입력 Ex) 705호 → 705\n\n정보 등록은 관리자 인증 후 이용할 수 있습니다.",
+        "입력 Ex) 705호 → 705\n\n정보 등록은 관리자 인증 후 이용할 수 있습니다.",
         createQuickButtons([
             "선택해서 찾기", "정보 등록"
         ], (label, index) => {
@@ -1086,7 +1086,7 @@ function addAdminField(parent, labelText, options = {}) {
         control,
         setSuggestions(values) {
             const list = wrapper.querySelector("datalist");
-            if (!list) 
+            if (!list)
                 return;
             list.replaceChildren();
             values.forEach(value => {
@@ -1112,7 +1112,7 @@ function adminSessionIsValid() {
     return Boolean(ADMIN_SESSION_TOKEN && Date.now() < ADMIN_SESSION_EXPIRES_AT);
 }
 function returnToHomeFromAdmin() {
-    if (adminSaveInProgress) 
+    if (adminSaveInProgress)
         return;
     ADMIN_SESSION_TOKEN = null;
     ADMIN_SESSION_EXPIRES_AT = 0;
@@ -1124,17 +1124,17 @@ function returnToHomeFromAdmin() {
     hideSuggestions();
     invalidateQuickButtons();
     clearChat();
-    if (state.isLoaded && !state.isLoading) 
+    if (state.isLoaded && !state.isLoading)
         renderHome();
     setInputEnabled(state.isLoaded && !state.isLoading);
 }
 function handleHome() {
-    if (!state.isLoaded || state.isLoading || adminSaveInProgress) 
+    if (!state.isLoaded || state.isLoading || adminSaveInProgress)
         return;
     const editor = el
         .chat
         .querySelector('.admin-panel[data-editing="true"]');
-    if (editor && !window.confirm("저장하지 않은 입력 내용이 사라질 수 있어요. 홈으로 돌아갈까요?")) 
+    if (editor && !window.confirm("저장하지 않은 입력 내용이 사라질 수 있어요. 홈으로 돌아갈까요?"))
         return;
     returnToHomeFromAdmin();
 }
@@ -1169,7 +1169,7 @@ function renderAdminAuth(message = "") {
     }
     form.addEventListener("submit", async event => {
         event.preventDefault();
-        if (submit.disabled) 
+        if (submit.disabled)
             return;
         const code = codeField
             .control
@@ -1185,14 +1185,14 @@ function renderAdminAuth(message = "") {
         submit.disabled = true;
         submit.textContent = "인증 중...";
         try {
-            const result = await adminApiRequest({action: "auth", code});
-            if (!panel.isConnected) 
+            const result = await adminApiRequest({ action: "auth", code });
+            if (!panel.isConnected)
                 return;
             ADMIN_SESSION_TOKEN = result.token;
             ADMIN_SESSION_EXPIRES_AT = Date.now() + (Number(result.expiresIn) || 600) * 1000;
             renderAdminMenu("관리자 인증이 완료되었습니다.");
         } catch (error) {
-            if (!panel.isConnected) 
+            if (!panel.isConnected)
                 return;
             const messages = {
                 INVALID_ADMIN_CODE: "관리자 코드가 올바르지 않습니다.",
@@ -1214,7 +1214,7 @@ function renderAdminAuth(message = "") {
     setAdminView(panel);
     codeField
         .control
-        .focus({preventScroll: true});
+        .focus({ preventScroll: true });
 }
 async function adminApiRequest(payload) {
     const controller = new AbortController();
@@ -1233,7 +1233,7 @@ async function adminApiRequest(payload) {
         let result;
         try {
             result = await response.json();
-        } catch  {
+        } catch {
             throw new Error("API_NOT_JSON");
         }
         if (!response.ok) {
@@ -1318,7 +1318,7 @@ function hasDuplicateAdminRecord(record, excludedRow = null) {
     });
 }
 function renderAdminCreateForm() {
-    if (!requireAdminSession()) 
+    if (!requireAdminSession())
         return;
     const panel = createAdminPanel(
         "신규 정보 등록",
@@ -1376,9 +1376,9 @@ function renderAdminCreateForm() {
     panel.appendChild(form);
     form.addEventListener("submit", event => {
         event.preventDefault();
-        if (!form.reportValidity()) 
+        if (!form.reportValidity())
             return;
-        if (!requireAdminSession()) 
+        if (!requireAdminSession())
             return;
         if (!infoField.control.value.trim()) {
             addAdminMessage(panel, "상세 정보를 입력해 주세요.");
@@ -1419,7 +1419,7 @@ function renderAdminCreateForm() {
     setAdminView(panel);
 }
 function renderAdminEditSearch() {
-    if (!requireAdminSession()) 
+    if (!requireAdminSession())
         return;
     const panel = createAdminPanel("기존 정보 수정", "수정할 아파트명 또는 별칭을 입력하세요.");
     const form = createAdminElement("form", "admin-form");
@@ -1437,7 +1437,7 @@ function renderAdminEditSearch() {
     panel.appendChild(form);
     form.addEventListener("submit", event => {
         event.preventDefault();
-        if (!form.reportValidity()) 
+        if (!form.reportValidity())
             return;
         const query = searchField
             .control
@@ -1457,10 +1457,10 @@ function renderAdminEditSearch() {
     setAdminView(panel);
     searchField
         .control
-        .focus({preventScroll: true});
+        .focus({ preventScroll: true });
 }
 function renderAdminEditCandidates(candidates) {
-    if (!requireAdminSession()) 
+    if (!requireAdminSession())
         return;
     const panel = createAdminPanel("수정 대상 선택", "검색 결과가 여러 개입니다. 수정할 항목을 선택하세요.");
     candidates.forEach(row => {
@@ -1493,7 +1493,7 @@ function renderAdminEditCandidates(candidates) {
     setAdminView(panel);
 }
 function renderAdminEditForm(row) {
-    if (!requireAdminSession()) 
+    if (!requireAdminSession())
         return;
     const original = {
         _rowNumber: row._rowNumber ?? null,
@@ -1565,9 +1565,9 @@ function renderAdminEditForm(row) {
     panel.appendChild(form);
     form.addEventListener("submit", event => {
         event.preventDefault();
-        if (!form.reportValidity()) 
+        if (!form.reportValidity())
             return;
-        if (!requireAdminSession()) 
+        if (!requireAdminSession())
             return;
         if (!detailsField.control.value.trim()) {
             addAdminMessage(panel, "상세 정보를 입력해 주세요.");
@@ -1628,7 +1628,7 @@ function getAdminRecordFields(record) {
     ];
 }
 function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
-    if (!requireAdminSession()) 
+    if (!requireAdminSession())
         return;
     const isUpdate = draft.type === "update";
     const panel = createAdminPanel(
@@ -1645,7 +1645,7 @@ function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
         getAdminRecordFields(draft.record).forEach(([label, key]) => {
             const before = String(draft.original[key] ?? "");
             const after = String(draft.record[key] ?? "");
-            if (before === after) 
+            if (before === after)
                 return;
             changedCount += 1;
             const diff = createAdminElement("div", "admin-diff");
@@ -1684,7 +1684,7 @@ function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
         "primary"
     );
     const edit = createAdminButton("내용 수정하기", "secondary", () => {
-        if (!requireAdminSession()) 
+        if (!requireAdminSession())
             return;
         returnToForm();
     });
@@ -1696,9 +1696,9 @@ function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
         save.disabled = !hasChanges;
     }
     save.addEventListener("click", async () => {
-        if (!requireAdminSession()) 
+        if (!requireAdminSession())
             return;
-        if (save.disabled || adminSaveInProgress) 
+        if (save.disabled || adminSaveInProgress)
             return;
         adminSaveInProgress = true;
         updateHomeButton();
@@ -1760,7 +1760,7 @@ function renderAdminConfirm(draft, returnToForm, errorMessage = "") {
     setAdminView(panel);
 }
 function originalRowMatches(row, original) {
-    if (!row || !original) 
+    if (!row || !original)
         return false;
     if (original._rowNumber !== null && original._rowNumber !== undefined && row._rowNumber !== undefined) {
         return Number(row._rowNumber) === Number(original._rowNumber);
@@ -1801,12 +1801,12 @@ function applyAdminSavedRow(savedRow, action, original = null) {
 function handleChatClick(event) {
     const button = event.target.closest
         ?.("button");
-    if (!button || button.disabled) 
+    if (!button || button.disabled)
         return;
-    if (!el.chat.contains(button)) 
+    if (!el.chat.contains(button))
         return;
     if (button.classList.contains("retry-btn")) {
-        if (state.isLoading) 
+        if (state.isLoading)
             return;
         button.disabled = true;
         startDataLoad();
@@ -1815,14 +1815,14 @@ function handleChatClick(event) {
     if (!button.classList.contains("qbtn")) {
         return;
     }
-    if (!state.isLoaded) 
+    if (!state.isLoaded)
         return;
-    if (state.isLoading) 
+    if (state.isLoading)
         return;
     const action = BUTTON_ACTIONS.get(button);
-    if (!action) 
+    if (!action)
         return;
-    if (action.flowId !== state.flowId) 
+    if (action.flowId !== state.flowId)
         return;
     invalidateQuickButtons();
     hideSuggestions();
@@ -1863,9 +1863,9 @@ function bindEvents() {
         if (
             !event.target.closest
                 ?.(".composer")
-        ) 
+        )
             hideSuggestions();
-        }
+    }
     );
     el
         .input
@@ -1884,7 +1884,7 @@ function bindEvents() {
     el
         .input
         .addEventListener("keydown", event => {
-            if (event.isComposing || state.isComposing || event.keyCode === 229) 
+            if (event.isComposing || state.isComposing || event.keyCode === 229)
                 return;
             if (event.key === "Escape" || event.key === "Tab") {
                 hideSuggestions();
@@ -1895,11 +1895,11 @@ function bindEvents() {
                     event.key === "ArrowDown"
                         ? 1
                         : -1
-                )) 
+                ))
                     event.preventDefault();
                 return;
             }
-            if (event.key !== "Enter") 
+            if (event.key !== "Enter")
                 return;
             event.preventDefault();
             if (activeSuggestion >= 0 && !el.suggestions.hidden && suggestionKey === normalize(el.input.value)) {
@@ -1917,7 +1917,7 @@ function bindEvents() {
     });
 }
 function boot() {
-    if (!initializeDOM()) 
+    if (!initializeDOM())
         return;
     console.info(`[APT PASS] V${CONFIG.VERSION} 초기화`);
     bindEvents();
@@ -1925,7 +1925,7 @@ function boot() {
     startDataLoad();
 }
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot, {once: true});
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
 } else {
     boot();
 }
