@@ -1,4 +1,4 @@
-/* APT PASS V1.8.1 — compact stylesheet; original styles and new UI */
+/* APT PASS V1.9.0 — compact stylesheet; original styles and new UI */
 :root {
     color-scheme: dark;
     --bg: #090909;
@@ -926,5 +926,130 @@ textarea.admin-input {
     .suggestions {
         left: 10px;
         right: 10px;
+    }
+}
+
+
+.admin-data-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.admin-data-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: center;
+    min-width: 0;
+    padding: 11px 5px;
+    background: #191a1f;
+    border: 1px solid #343943;
+    border-radius: 13px;
+}
+
+.admin-data-metric__label {
+    color: #aeb2bd;
+    font-size: 12px;
+}
+
+.admin-data-metric__value {
+    font-size: 22px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.admin-data-toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.admin-data-toolbar .admin-btn {
+    flex: 1 1 0;
+}
+
+.admin-data-search {
+    margin-top: 12px;
+}
+
+.admin-data-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.admin-data-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.admin-data-select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    font: inherit;
+    font-size: 14px;
+    background: #191a1f;
+    color: var(--text);
+    border: 1px solid #454750;
+    border-radius: 12px;
+}
+
+.admin-data-count {
+    margin: 17px 0 10px;
+    color: #aeb2bd;
+    font-size: 12px;
+}
+
+.admin-data-list {
+    min-width: 0;
+}
+
+.admin-data-group {
+    margin: 15px 0 8px;
+    color: #a9c4ec;
+    font-size: 13px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.admin-data-row {
+    margin-bottom: 7px;
+    padding: 12px 14px;
+}
+
+.admin-data-row .admin-menu-btn__title {
+    overflow-wrap: anywhere;
+}
+
+.admin-data-empty {
+    margin: 18px 0;
+    color: #aeb2bd;
+    text-align: center;
+    font-size: 13px;
+}
+
+.admin-data-more {
+    width: 100%;
+    margin-top: 8px;
+}
+
+.admin-data-more[hidden] {
+    display: none;
+}
+
+@media (max-width: 360px) {
+    .admin-data-metrics {
+        gap: 5px;
+    }
+
+    .admin-data-metric__value {
+        font-size: 19px;
     }
 }
