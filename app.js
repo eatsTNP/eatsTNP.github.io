@@ -351,8 +351,7 @@ function renderRetryButton() {
     el
                 .chat
                 .querySelector(".retry-btn")
-                ?
-                .remove();
+                ?.remove();
     const button = document.createElement("button");
     button.type = "button";
     button.className = "retry-btn";
