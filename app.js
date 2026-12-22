@@ -1,9 +1,9 @@
-// APT PASS V1.9.0 — compact deployment code; readable full source included.
+// APT PASS V1.10.1 — compact deployment code; readable full source included.
 "use strict";
 const SHEET_API = "https://script.google.com/macros/s/AKfycbw_AfAAhUooWjVX0Jyne0B9M9_PdUHvg8UeKMN" +
         "R05M1-A_J2SjHa9zwKrwpSdGsTR3tlw/exec";
 const CONFIG = Object.freeze({
-    VERSION: "1.9.0",
+    VERSION: "1.10.1",
     ENABLE_CACHE_BUST: true,
     SORT_LABELS: true,
     LOAD_TIMEOUT: 30000,
@@ -45,6 +45,7 @@ const state = {
 };
 let ROWS = [];
 let APT_INDEX = new Map();
+let CHO_INDEX = new Map();
 let GROUPS = new Map();
 let UNIT_RANGES = [];
 let activeController = null;
@@ -420,7 +421,118 @@ function addMe(text) {
         .appendChild(createBubble(text, "me"));
     scrollToBottom();
 }
+// Construct once per data load. Keep ordinary names and unit routing independent.
+const INITIALS = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+function initials(value) {
+    return normalize(value).replace(/[가-힣ᄀ-ᄒ]/g, ch => {
+        const n = ch.charCodeAt(0);
+        return INITIALS[n >= 0xac00 ? Math.floor((n - 0xac00) / 588) : n - 0x1100];
+    });
+}
+function isInitialQuery(key) {
+    return /^[ㄱ-ㅎᄀ-ᄒ0-9]+$/.test(key) && /[ㄱ-ㅎᄀ-ᄒ]/.test(key);
+}
+function initialMatches(key, suggestions = false) {
+    const query = initials(key);
+    const result = new Set(CHO_INDEX.get(query));
+    const max = suggestions ? CONFIG.MAX_SUGGESTIONS : CONFIG.MAX_FUZZY_RESULTS;
+    if (!suggestions && result.size) return [...result];
+    for (const prefix of [true, false]) {
+        for (const [name, rows] of CHO_INDEX) {
+            if (result.size >= max) return [...result].slice(0, max);
+            if (prefix ? name.startsWith(query) : name.includes(query)) {
+                for (const row of rows) {
+                    result.add(row);
+                    if (result.size >= max) break;
+                }
+            }
+        }
+    }
+    return [...result].slice(0, max);
+}
+function displayGu(gu) {
+    return /^z_동찾기$/i.test(gu) ? "동·호수" : gu;
+}
+function guRank(gu) {
+    return ({"동구":0, "서구":1, "화장실":3, "동·호수":4})[displayGu(gu)] ?? 2;
+}
+function unitRange(alias, row) {
+    const suffix = alias.match(/^\*(\d{2})\s*-\s*\*(\d{2})$/);
+    const match = suffix || alias.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (!match) return null;
+    const start = Number(match[1]), end = Number(match[2]);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) return null;
+    const building = displayGu(clean(row.gu)) === "동·호수" && clean(row.dong)
+        ? clean(row.dong) : clean(row.apt);
+    return {start, end, suffix: Boolean(suffix), building, row};
+}
+// Numeric-only queries always use unit lookup. Named queries must match a known building.
+function unitQuery(input) {
+    const raw = clean(input);
+    const m = raw.match(/^(.*?)(\d+)\s*호?$/);
+    if (!m) return null;
+    const prefix = normalize(m[1]);
+    const unit = Number(m[2]);
+    if (prefix && APT_INDEX.has(normalize(raw))) return null;
+    if (prefix && !raw.endsWith("호") && m[2].length < 3) return null;
+    const cho = isInitialQuery(prefix);
+    const query = cho ? initials(prefix) : prefix;
+    const buildings = new Map();
+    let exact = false;
+    for (const item of UNIT_RANGES) {
+        const name = normalize(item.building);
+        const key = cho ? initials(name) : name;
+        if (prefix && !key.includes(query)) continue;
+        if (key === query) exact = true;
+        if (!buildings.has(name)) buildings.set(name, {key, building:item.building, unit, rows:[], priority:0});
+        const group = buildings.get(name);
+        const n = item.suffix ? unit % 100 : unit;
+        if (!Number.isSafeInteger(unit) || n < item.start || n > item.end || (item.suffix && unit < 100)) continue;
+        const priority = item.suffix ? 1 : 2;
+        if (priority < group.priority) continue;
+        if (priority > group.priority) group.rows = [];
+        group.priority = priority;
+        if (!group.rows.includes(item.row)) group.rows.push(item.row);
+    }
+    if (prefix && !buildings.size) return null;
+    return [...buildings.values()].filter(g => g.rows.length && (!exact || g.key === query))
+        .sort((a,b) => COLLATOR.compare(a.building,b.building));
+}
+function showUnit(group) {
+    const {building, unit, rows} = group;
+    if (rows.length > 1) {
+        addSys("안내가 여러 개 있어요. 항목을 선택해 주세요.",
+            createQuickButtons(rows.map(r => clean(r.apt)), (label,i) => {
+                addMe(label);
+                showUnit({...group, rows:[rows[i]]});
+            }));
+        return;
+    }
+    const row = rows[0];
+    const heading = clean(row.apt);
+    if (normalize(building) === normalize("하이투모로")) {
+        addSys("[" + heading + "] 입니다");
+        renderSearchAgain();
+        return;
+    }
+    const info = clean(row.info ?? row.txt);
+    addSys(["[" + building + " " + unit + "호]", heading === building ? "" : heading, info]
+        .filter(Boolean).join("\n"));
+    renderSearchAgain();
+}
+function offerUnits(groups) {
+    if (!groups.length) {
+        addSys("해당 호수를 찾지 못했어요.");
+        renderSearchAgain();
+    } else if (groups.length === 1) showUnit(groups[0]);
+    else addSys("해당 호수가 있는 건물을 선택해 주세요.",
+        createQuickButtons(groups.map(g => g.building), (label,i) => {
+            addMe(label);
+            showUnit(groups[i]);
+        }));
+}
 function buildIndexes(rows) {
+    const choIndex = new Map();
     const aptIndex = new Map();
     const groups = new Map();
     const unitRanges = [];
@@ -436,6 +548,12 @@ function buildIndexes(rows) {
             apt, ...aliases
         ].map(normalize).filter(Boolean));
         for (const key of keys) {
+            const cho = initials(key);
+            if (/[ㄱ-ㅎ]/.test(cho)) {
+                if (!choIndex.has(cho)) choIndex.set(cho, []);
+                const bucket = choIndex.get(cho);
+                if (bucket[bucket.length - 1] !== row) bucket.push(row);
+            }
             if (!aptIndex.has(key)) {
                 aptIndex.set(key, []);
             }
@@ -445,15 +563,8 @@ function buildIndexes(rows) {
             }
         }
         for (const alias of aliases) {
-            const match = alias.match(/^(\d+)\s*-\s*(\d+)$/);
-            if (!match) 
-                continue;
-            const start = Number(match[1]);
-            const end = Number(match[2]);
-            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
-                continue;
-            }
-            unitRanges.push({start, end, apt});
+            const range = unitRange(alias, row);
+            if (range) unitRanges.push(range);
         }
         const gu = clean(row.gu);
         const dong = clean(row.dong);
@@ -475,11 +586,12 @@ function buildIndexes(rows) {
             dongMap.set(dong, sortIfNeeded([...apts]));
         }
     }
-    return {aptIndex, groups, unitRanges};
+    return {aptIndex, choIndex, groups, unitRanges};
 }
 function resetData() {
     ROWS = [];
     APT_INDEX = new Map();
+    CHO_INDEX = new Map();
     GROUPS = new Map();
     UNIT_RANGES = [];
 }
@@ -499,7 +611,8 @@ async function loadSheetDataOnce(requestId, keepExistingOnEmpty = false) {
             ? `${SHEET_API}${separator}t=${Date.now()}`
             : SHEET_API;
         console.info("[APT PASS] 데이터 요청 시작");
-        const response = await fetch(url, {
+        const started = performance.now();
+        const response = await fetch(keepExistingOnEmpty ? url + (url.includes("?") ? "&" : "?") + "fresh=1" : url, {
             cache: "no-store",
             signal: controller.signal
         });
@@ -533,15 +646,17 @@ async function loadSheetDataOnce(requestId, keepExistingOnEmpty = false) {
         if (keepExistingOnEmpty && ROWS.length && safeRows.length === 0) {
             throw new Error("EMPTY_REFRESH_RESPONSE");
         }
+        if (!safeRows.length) throw new Error("EMPTY_RESPONSE");
+        const received = performance.now();
         const indexes = buildIndexes(safeRows);
+        if (!indexes.aptIndex.size) throw new Error("NO_SEARCHABLE_ROWS");
+        console.info("[APT PASS] GET+JSON ms", Math.round(received-started), "index ms", (performance.now()-received).toFixed(2));
         ROWS = safeRows;
+        CHO_INDEX = indexes.choIndex;
         APT_INDEX = indexes.aptIndex;
         GROUPS = indexes.groups;
         UNIT_RANGES = indexes.unitRanges;
         console.info("[APT PASS] 데이터 로드 완료:", ROWS.length, "개 행");
-        if (APT_INDEX.size === 0) {
-            console.warn("[APT PASS] 검색 가능한 아파트 데이터가 없습니다.");
-        }
         return true;
     } catch (error) {
         if (timedOut) {
@@ -605,11 +720,10 @@ async function startDataLoad() {
     }
     setConnectionStatus("success");
     const notice = renderLoadNotice("success");
-    await delay(CONFIG.NOTICE_DURATION);
+    setTimeout(() => notice.remove(), CONFIG.NOTICE_DURATION);
     if (requestId !== state.requestId) {
         return;
     }
-    notice.remove();
     state.isLoaded = true;
     state.isLoading = false;
     setInputEnabled(true);
@@ -646,6 +760,11 @@ function findByName(input) {
     if (exact.length > 1) {
         return {type: "candidates", candidates: exact};
     }
+    if (isInitialQuery(key)) {
+        const matches = initialMatches(key);
+        if (matches.length === 1) return {type:"hit", row:matches[0]};
+        if (matches.length) return {type:"candidates", candidates:matches};
+    }
     const candidates = new Set();
     search
     : for (const [name, rows] of APT_INDEX) {
@@ -671,7 +790,7 @@ function findByName(input) {
 function renderCandidates(candidates) {
     const labels = candidates.map(row => {
         const location = [
-            clean(row.gu),
+            displayGu(clean(row.gu)),
             clean(row.dong)
         ]
             .filter(Boolean)
@@ -687,18 +806,6 @@ function renderCandidates(candidates) {
             showApartmentInfo(candidates[index]);
         })
     );
-}
-function findAptByUnit(unitInput) {
-    const unit = Number(String(unitInput).replace(/[^\d]/g, ""));
-    if (!Number.isSafeInteger(unit)) {
-        return null;
-    }
-    for (const range of UNIT_RANGES) {
-        if (unit >= range.start && unit <= range.end) {
-            return range.apt;
-        }
-    }
-    return null;
 }
 function handleSend() {
     if (!state.isLoaded) 
@@ -720,14 +827,9 @@ function handleSend() {
     addMe(msg);
     el.input.value = "";
     updateSendButton();
-    if (/^\d+\s*호?$/.test(msg)) {
-        const apt = findAptByUnit(msg);
-        if (apt) {
-            addSys(`[${apt}] 입니다`);
-        } else {
-            addSys("해당 호수를 찾지 못했어요.");
-        }
-        renderSearchAgain();
+    const groups = unitQuery(msg);
+    if (groups) {
+        offerUnits(groups);
         return;
     }
     const result = findByName(msg);
@@ -745,8 +847,10 @@ function handleSend() {
 function getSuggestions(input, index = APT_INDEX) {
     const value = clean(input);
     const key = normalize(value);
-    if (!key || /^\d+\s*호?$/.test(value)) 
-        return [];
+    if (!key) return [];
+    const groups = unitQuery(value);
+    if (groups) return groups.slice(0, CONFIG.MAX_SUGGESTIONS)
+        .map(group => ({apt:group.building, dong:group.unit + "호", unitGroup:group}));
     const limit = CONFIG.MAX_SUGGESTIONS;
     const result = new Set();
     const partial = new Set();
@@ -755,6 +859,10 @@ function getSuggestions(input, index = APT_INDEX) {
         if (result.size >= limit) 
             return [...result];
         }
+    if (isInitialQuery(key)) {
+        for (const row of initialMatches(key, true)) result.add(row);
+        if (result.size) return [...result].slice(0,limit);
+    }
     for (const [name, rows] of index) {
         if (name === key) 
             continue;
@@ -802,7 +910,7 @@ function hideSuggestions() {
         .removeAttribute("aria-activedescendant");
 }
 function scheduleSuggestions() {
-    if (!state.isLoaded || state.isLoading || el.input.disabled || !el.input.value.trim() || /^\d+\s*호?$/.test(el.input.value.trim())) {
+    if (!state.isLoaded || state.isLoading || el.input.disabled || !el.input.value.trim()) {
         hideSuggestions();
         return;
     }
@@ -842,7 +950,7 @@ function renderSuggestions() {
         name.textContent = clean(row.apt);
         button.appendChild(name);
         const location = [
-            clean(row.gu),
+            displayGu(clean(row.gu)),
             clean(row.dong)
         ]
             .filter(Boolean)
@@ -906,6 +1014,11 @@ function selectSuggestion(index) {
     state.selectedDong = null;
     el.input.value = "";
     updateSendButton();
+    if (row.unitGroup) {
+        addMe(row.unitGroup.building + " " + row.unitGroup.unit + "호");
+        showUnit(row.unitGroup);
+        return;
+    }
     addMe(clean(row.apt));
     showApartmentInfo(row);
 }
@@ -915,18 +1028,18 @@ function startGuided() {
     state.selectedGu = null;
     state.selectedDong = null;
     addMe("선택해서 찾기");
-    const gus = sortIfNeeded([...GROUPS.keys()]);
+    const gus = sortIfNeeded([...GROUPS.keys()]).sort((a,b) => guRank(a) - guRank(b));
     if (!gus.length) {
         addSys("구 목록이 비어 있어요.");
         renderSearchAgain();
         return;
     }
-    addSys("구를 선택하세요.", createQuickButtons(gus, pickGu));
+    addSys("구를 선택하세요.", createQuickButtons(gus.map(displayGu), (_,i) => pickGu(gus[i])));
 }
 function pickGu(gu) {
     state.selectedGu = gu;
     state.selectedDong = null;
-    addMe(gu);
+    addMe(displayGu(gu));
     const dongMap = GROUPS.get(gu);
     const dongs = dongMap
         ? sortIfNeeded([...dongMap.keys()])
@@ -960,8 +1073,7 @@ function pickApt(apt) {
 }
 function renderHome() {
     addSys(
-        "원하는 방식으로 조회하세요.\n\n• 선택해서 찾기: 구 → 동 → 아파트\n• 입력창에 아파트명(또는 별칭) 입력\n• 하이투모로 호수만 " +
-                "입력 Ex) 705호 → 705\n\n정보 등록은 관리자 인증 후 이용할 수 있습니다.",
+        "원하는 방식으로 조회하세요.\n\n• 선택해서 찾기: 구 → 동 → 아파트\n• 아파트명, 별칭 또는 초성 입력 (예: ㅎㅇㅍㅋ 5)\n• 호수 또는 건물명과 호수 입력 (예: 705, 하이투모로 705호)\n\n정보 등록은 관리자 인증 후 이용할 수 있습니다.",
         createQuickButtons([
             "선택해서 찾기", "정보 등록"
         ], (label, index) => {
@@ -1129,6 +1241,7 @@ function returnToHomeFromAdmin() {
     if (state.isLoaded && !state.isLoading) 
         renderHome();
     setInputEnabled(state.isLoaded && !state.isLoading);
+    refreshOnReturn();
 }
 function handleHome() {
     if (!state.isLoaded || state.isLoading || adminSaveInProgress) 
@@ -1374,7 +1487,7 @@ function renderAdminCreateForm() {
     const aliasField = addAdminField(form, "별칭 및 호수 범위 (선택)", {
         name: "aliases",
         placeholder: "예: 하이파크 1,하파 1,701-710",
-        hint: "여러 별칭은 쉼표(,)로 구분합니다."
+        hint: "쉼표로 구분합니다. 호수 범위는 501-580, 끝 두 자리는 *01-*30 형식입니다."
     });
     const actions = createAdminElement("div", "admin-actions");
     const submit = createAdminButton("등록 내용 확인하기", "primary");
@@ -1474,7 +1587,7 @@ function renderAdminEditCandidates(candidates) {
     const panel = createAdminPanel("수정 대상 선택", "검색 결과가 여러 개입니다. 수정할 항목을 선택하세요.");
     candidates.forEach(row => {
         const location = [
-            clean(row.gu),
+            displayGu(clean(row.gu)),
             clean(row.dong)
         ]
             .filter(Boolean)
@@ -1803,6 +1916,7 @@ function applyAdminSavedRow(savedRow, action, original = null) {
         }
     }
     const indexes = buildIndexes(ROWS);
+    CHO_INDEX = indexes.choIndex;
     APT_INDEX = indexes.aptIndex;
     GROUPS = indexes.groups;
     UNIT_RANGES = indexes.unitRanges;
@@ -1816,7 +1930,8 @@ function buildAdminDataEntries(rows) {
             dong: clean(row.dong),
             apt: clean(row.apt),
             nameKey: normalize(row.apt),
-            aliasKey: normalize(row.aliases)
+            aliasKey: normalize(row.aliases),
+            choKey: initials(row.apt) + "," + initials(row.aliases)
         }))
         .sort(
             (a, b) => COLLATOR.compare(a.gu, b.gu) || COLLATOR.compare(a.dong, b.dong) || COLLATOR.compare(a.apt, b.apt) || a.index - b.index
@@ -1825,7 +1940,7 @@ function buildAdminDataEntries(rows) {
 function getAdminBrowseEntries(entries, view) {
     const query = normalize(view.query);
     return entries.filter(
-        item => (view.gu === null || item.gu === view.gu) && (view.dong === null || item.dong === view.dong) && (!query || item.nameKey.includes(query) || item.aliasKey.includes(query))
+        item => (view.gu === null || item.gu === view.gu) && (view.dong === null || item.dong === view.dong) && (!query || item.nameKey.includes(query) || item.aliasKey.includes(query) || (isInitialQuery(query) && item.choKey.includes(initials(query))))
     );
 }
 function makeAdminBrowseSelect(labelText) {
@@ -2157,6 +2272,42 @@ function handleChatClick(event) {
     hideSuggestions();
     action.onClick(action.label, action.index);
 }
+let hiddenAt = 0;
+let refreshPending = false;
+async function refreshOnReturn() {
+    if (!refreshPending || state.isLoading || !state.isLoaded || adminSaveInProgress ||
+        el.chat.querySelector(".admin-panel")) return;
+    refreshPending = false;
+    const id = ++state.requestId;
+    state.isLoading = true;
+    setInputEnabled(false);
+    setConnectionStatus("loading");
+    invalidateQuickButtons();
+    const previousRows = ROWS;
+    const notice = renderLoadNotice("loading");
+    try {
+        if (!await loadSheetDataOnce(id, true) || id !== state.requestId) return;
+        notice.remove();
+        if (JSON.stringify(previousRows) !== JSON.stringify(ROWS)) {
+            clearChat();
+            addSys("정보가 변경되어 최신 데이터로 갱신했습니다. 다시 조회해 주세요.");
+        }
+        state.isLoading = false;
+        setInputEnabled(true);
+        setConnectionStatus("success");
+        renderHome();
+    } catch {
+        if (id !== state.requestId) return;
+        notice.remove();
+        clearChat();
+        state.isLoaded = state.isLoading = false;
+        resetData();
+        setConnectionStatus("error");
+        setInputEnabled(false);
+        addSys("최신 데이터를 불러오지 못했어요. 다시 시도해 주세요.");
+        renderRetryButton();
+    }
+}
 function bindEvents() {
     el
         .chat
@@ -2240,7 +2391,11 @@ function bindEvents() {
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
             scheduleResponsiveLayout();
+            if (hiddenAt && Date.now() - hiddenAt >= 300000) refreshPending = true;
+            hiddenAt = 0;
+            refreshOnReturn();
         } else {
+            hiddenAt = Date.now();
             hideSuggestions();
         }
     });
